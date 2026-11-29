@@ -59,7 +59,7 @@
   ],
   "functions": {
     "api/seo-render.js": {
-      "includeFiles": ["dist/index.html"]
+      "includeFiles": "dist/index.html"
     }
   }
 }
