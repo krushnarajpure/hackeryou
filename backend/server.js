@@ -54,6 +54,17 @@ app.get('/api/homepage', require('./controllers/articleController').getHomepage)
 app.get('/robots.txt', (_req, res) => {
   res.type('text/plain').send(`User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /auth
+Disallow: /login
+Disallow: /api/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /add-idea
+Disallow: /add-story
+Disallow: /add-business
+Disallow: /promotions
 
 Sitemap: ${publicSiteUrl}/sitemap.xml
 `);
@@ -78,14 +89,24 @@ app.get('/sitemap.xml', async (_req, res, next) => {
       const date = value ? new Date(value) : null;
       return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
     };
+    const canonicalPath = (value, fallbackPath) => {
+      if (typeof value !== 'string' || !value.trim()) return fallbackPath;
+      try {
+        const canonical = new URL(value.trim(), publicSiteUrl);
+        if (canonical.origin !== new URL(publicSiteUrl).origin) return fallbackPath;
+        return canonical.pathname || fallbackPath;
+      } catch {
+        return fallbackPath;
+      }
+    };
 
     const [articles, categories, ideas, schemes, stories, pages, books, businesses] = await Promise.all([
-      Article.find({ isPublished: true }).select('slug updatedAt').sort({ updatedAt: -1 }),
+      Article.find({ isPublished: true }).select('slug updatedAt canonicalUrl').sort({ updatedAt: -1 }),
       Category.find({ isActive: true }).select('slug updatedAt'),
       BusinessIdea.find({ isPublished: true }).select('slug updatedAt'),
       Scheme.find({ isActive: true }).select('slug updatedAt'),
       Story.find({ isPublished: true }).select('slug updatedAt'),
-      Page.find({ isPublished: true }).select('slug updatedAt'),
+      Page.find({ isPublished: true }).select('slug updatedAt canonicalUrl'),
       Book.find({ status: 'published' }).select('slug updatedAt'),
       Business.find({ approvalStatus: 'approved' }).select('slug updatedAt')
     ]);
@@ -114,12 +135,18 @@ app.get('/sitemap.xml', async (_req, res, next) => {
       '/books'
     ];
     const entries = staticPaths.map((pathname) => ({ loc: `${publicSiteUrl}${pathname}`, lastmod: null }));
-    articles.forEach((article) => article.slug && entries.push({ loc: `${publicSiteUrl}/articles/${article.slug}`, lastmod: isoDate(article.updatedAt) }));
+    articles.forEach((article) => article.slug && entries.push({
+      loc: `${publicSiteUrl}${canonicalPath(article.canonicalUrl, `/articles/${encodeURIComponent(article.slug)}`)}`,
+      lastmod: isoDate(article.updatedAt)
+    }));
     categories.forEach((category) => category.slug && category.slug !== 'business-loans' && entries.push({ loc: `${publicSiteUrl}/category/${category.slug}`, lastmod: isoDate(category.updatedAt) }));
     ideas.forEach((idea) => idea.slug && entries.push({ loc: `${publicSiteUrl}/business-ideas/${idea.slug}`, lastmod: isoDate(idea.updatedAt) }));
     schemes.forEach((scheme) => scheme.slug && entries.push({ loc: `${publicSiteUrl}/schemes/${scheme.slug}`, lastmod: isoDate(scheme.updatedAt) }));
     stories.forEach((story) => story.slug && entries.push({ loc: `${publicSiteUrl}/stories/${story.slug}`, lastmod: isoDate(story.updatedAt) }));
-    pages.forEach((page) => page.slug && entries.push({ loc: `${publicSiteUrl}/page/${page.slug}`, lastmod: isoDate(page.updatedAt) }));
+    pages.forEach((page) => page.slug && entries.push({
+      loc: `${publicSiteUrl}${canonicalPath(page.canonicalUrl, `/page/${encodeURIComponent(page.slug)}`)}`,
+      lastmod: isoDate(page.updatedAt)
+    }));
     books.forEach((book) => book.slug && entries.push({ loc: `${publicSiteUrl}/books/${book.slug}`, lastmod: isoDate(book.updatedAt) }));
     businesses.forEach((business) => business.slug && entries.push({ loc: `${publicSiteUrl}/directory/${business.slug}`, lastmod: isoDate(business.updatedAt) }));
 

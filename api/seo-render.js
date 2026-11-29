@@ -1,0 +1,309 @@
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+
+const SITE_URL = 'https://expressudyojak.vercel.app'
+const SITE_NAME = 'Express Udyojak'
+const BACKEND_URL = (process.env.SEO_BACKEND_URL || 'https://hackeryou.onrender.com').replace(/\/+$/, '')
+const SHELL_PATH = resolve(process.cwd(), 'dist', 'index.html')
+const CACHE_CONTROL = 'public, s-maxage=300, stale-while-revalidate=3600'
+
+let cachedShell
+
+const routeDefinitions = [
+  { pattern: /^\/articles\/([^/]+)\/?$/, collection: 'article', endpoint: (slug) => `/api/articles/slug/${encodeURIComponent(slug)}` },
+  { pattern: /^\/business-ideas\/([^/]+)\/?$/, collection: 'idea', endpoint: (slug) => `/api/business-ideas/${encodeURIComponent(slug)}` },
+  { pattern: /^\/schemes\/([^/]+)\/?$/, collection: 'scheme', endpoint: (slug) => `/api/schemes/${encodeURIComponent(slug)}` },
+  { pattern: /^\/page\/([^/]+)\/?$/, collection: 'page', endpoint: (slug) => `/api/pages/${encodeURIComponent(slug)}` },
+  { pattern: /^\/stories\/([^/]+)\/?$/, collection: 'story', endpoint: (slug) => `/api/stories/${encodeURIComponent(slug)}` },
+  { pattern: /^\/directory\/([^/]+)\/?$/, collection: 'business', endpoint: (slug) => /^[a-f\d]{24}$/i.test(slug) ? `/api/businesses/${encodeURIComponent(slug)}` : `/api/businesses/slug/${encodeURIComponent(slug)}` },
+  { pattern: /^\/books\/([^/]+)\/?$/, collection: 'book', endpoint: (slug) => `/api/store/books/${encodeURIComponent(slug)}` },
+  { pattern: /^\/privacy-policy-2\/?$/, collection: 'page', slug: 'privacy-policy-2', endpoint: (slug) => `/api/pages/${encodeURIComponent(slug)}` },
+  { pattern: /^\/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online\/?$/, collection: 'page', slug: 'marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online', endpoint: (slug) => `/api/pages/${encodeURIComponent(slug)}` },
+]
+
+async function getShell() {
+  if (!cachedShell) cachedShell = await readFile(SHELL_PATH, 'utf8')
+  return cachedShell
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function escapeJsonForHtml(value) {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+}
+
+function plainText(value) {
+  return String(value ?? '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function descriptionFrom(values, maxLength = 160) {
+  const text = values.map(plainText).find(Boolean) || ''
+  const characters = Array.from(text)
+  return characters.length > maxLength
+    ? `${characters.slice(0, maxLength - 1).join('')}…`
+    : text
+}
+
+function normalizeTitle(value, fallback) {
+  const source = plainText(value || fallback)
+    .replace(/marathiudyojak\.com/gi, SITE_NAME)
+    .replace(/marathi\s+udyojak/gi, SITE_NAME)
+  const withoutBrand = source.replace(/\s*[|–-]\s*Express Udyojak\s*$/i, '').trim()
+  return !withoutBrand || withoutBrand === SITE_NAME
+    ? SITE_NAME
+    : `${withoutBrand} | ${SITE_NAME}`
+}
+
+function canonicalPathFromRecord(value, fallbackPath) {
+  if (typeof value !== 'string' || !value.trim()) return fallbackPath
+  try {
+    const canonical = new URL(value.trim(), SITE_URL)
+    return canonical.origin === SITE_URL ? canonical.pathname || fallbackPath : fallbackPath
+  } catch {
+    return fallbackPath
+  }
+}
+
+function absoluteImageUrl(image) {
+  if (!image) return ''
+  try {
+    const url = new URL(image, SITE_URL)
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : ''
+  } catch {
+    return ''
+  }
+}
+
+function timestamp(value) {
+  const date = value ? new Date(value) : null
+  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : undefined
+}
+
+function metadataFor(collection, record, pathname) {
+  const image = absoluteImageUrl(
+    collection === 'article' ? record.ogImage || record.featuredImage || record.image
+      : collection === 'idea' ? record.images?.[0]
+        : collection === 'page' ? record.featuredImage
+          : collection === 'book' ? record.coverImage
+            : record.image
+  )
+  const titleValue = collection === 'idea' ? record.seo?.title
+    : collection === 'article' || collection === 'page' || collection === 'book' ? record.seoTitle
+      : record.seoTitle
+  const fallbackTitle = collection === 'scheme' ? record.name || record.title
+    : collection === 'business' ? record.businessName || record.name
+      : record.title || record.name
+  const defaultSeoTitle = collection === 'article' && record.category && record.category !== 'General'
+    ? `${fallbackTitle} | ${record.category}`
+    : fallbackTitle
+  const title = normalizeTitle(titleValue || defaultSeoTitle, fallbackTitle)
+  let descriptionParts
+
+  if (collection === 'article') {
+    descriptionParts = [record.seoDescription, record.excerpt, record.subtitle, record.content]
+  } else if (collection === 'idea') {
+    descriptionParts = [record.seo?.description, record.description]
+  } else if (collection === 'page') {
+    descriptionParts = [record.seoDescription, record.excerpt, record.subtitle, record.content]
+  } else if (collection === 'story') {
+    descriptionParts = [record.seoDescription, record.summary, record.story]
+  } else if (collection === 'business') {
+    descriptionParts = [record.seoDescription, record.description, `${record.businessName || record.name} — ${record.category?.name || record.category || ''}, ${record.city || ''}.`]
+  } else if (collection === 'book') {
+    descriptionParts = [record.seoDescription, record.description]
+  } else {
+    descriptionParts = [record.seoDescription, record.description]
+  }
+
+  const description = descriptionFrom(descriptionParts)
+  const canonicalPath = canonicalPathFromRecord(
+    collection === 'article' || collection === 'page' ? record.canonicalUrl : '',
+    pathname
+  )
+  const canonicalUrl = `${SITE_URL}${canonicalPath}`
+  const isArticle = collection === 'article'
+  const parentPaths = {
+    article: ['/articles', 'लेख'],
+    idea: ['/business-ideas', 'व्यवसाय कल्पना'],
+    scheme: ['/schemes', 'सरकारी योजना'],
+    story: ['/stories', 'यशोगाथा'],
+    business: ['/directory', 'व्यवसाय डिरेक्टरी'],
+    book: ['/books', 'पुस्तके'],
+  }
+  const parent = parentPaths[collection]
+  const breadcrumbItems = [
+    { '@type': 'ListItem', position: 1, name: 'मुख्यपृष्ठ', item: `${SITE_URL}/` },
+    ...(parent ? [{ '@type': 'ListItem', position: 2, name: parent[1], item: `${SITE_URL}${parent[0]}` }] : []),
+    { '@type': 'ListItem', position: parent ? 3 : 2, name: fallbackTitle, item: canonicalUrl },
+  ]
+  const schema = isArticle
+    ? {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: fallbackTitle,
+      description,
+      ...(image ? { image: [image] } : {}),
+      ...(timestamp(record.publicationDate) ? { datePublished: timestamp(record.publicationDate) } : {}),
+      ...(timestamp(record.updatedAt || record.publicationDate) ? { dateModified: timestamp(record.updatedAt || record.publicationDate) } : {}),
+      author: { '@type': 'Person', name: record.author?.name || record.authorName || 'मराठी उद्योजक' },
+      publisher: { '@type': 'Organization', name: SITE_NAME, url: `${SITE_URL}/` },
+      inLanguage: 'mr',
+      mainEntityOfPage: canonicalUrl,
+    }
+    : {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: fallbackTitle,
+      description,
+      url: canonicalUrl,
+      inLanguage: 'mr',
+      about: { '@type': 'Thing', name: fallbackTitle },
+      ...(image ? { primaryImageOfPage: { '@type': 'ImageObject', url: image } } : {}),
+    }
+
+  return { title, description, canonicalUrl, image, type: isArticle ? 'article' : 'website', schema, breadcrumbItems }
+}
+
+function replaceHeadMetadata(html, metadata, robots = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1') {
+  let result = html
+    .replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi, '')
+    .replace(/<meta\b(?=[^>]*\bname=["'](?:description|robots|twitter:card|twitter:title|twitter:description|twitter:image)["'])[^>]*\/?>/gi, '')
+    .replace(/<meta\b(?=[^>]*\bproperty=["'](?:og:locale|og:type|og:site_name|og:title|og:description|og:url|og:image)["'])[^>]*\/?>/gi, '')
+    .replace(/<link\b(?=[^>]*\brel=["']canonical["'])[^>]*\/?>/gi, '')
+    .replace(/<script\b(?=[^>]*\bdata-server-seo=["'])[^>]*>[\s\S]*?<\/script>/gi, '')
+
+  const tags = [
+    `<title>${escapeHtml(metadata.title)}</title>`,
+    `<meta name="description" content="${escapeHtml(metadata.description)}">`,
+    `<meta name="robots" content="${robots}">`,
+    `<link rel="canonical" href="${escapeHtml(metadata.canonicalUrl)}">`,
+    '<meta property="og:locale" content="mr_IN">',
+    `<meta property="og:type" content="${metadata.type}">`,
+    `<meta property="og:site_name" content="${SITE_NAME}">`,
+    `<meta property="og:title" content="${escapeHtml(metadata.title)}">`,
+    `<meta property="og:description" content="${escapeHtml(metadata.description)}">`,
+    `<meta property="og:url" content="${escapeHtml(metadata.canonicalUrl)}">`,
+    `<meta name="twitter:card" content="${metadata.image ? 'summary_large_image' : 'summary'}">`,
+    `<meta name="twitter:title" content="${escapeHtml(metadata.title)}">`,
+    `<meta name="twitter:description" content="${escapeHtml(metadata.description)}">`,
+  ]
+  if (metadata.image) {
+    tags.push(`<meta property="og:image" content="${escapeHtml(metadata.image)}">`)
+    tags.push(`<meta name="twitter:image" content="${escapeHtml(metadata.image)}">`)
+  }
+  tags.push(
+    `<script type="application/ld+json" data-server-seo="entity">${escapeJsonForHtml(metadata.schema)}</script>`,
+    `<script type="application/ld+json" data-server-seo="breadcrumb">${escapeJsonForHtml({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: metadata.breadcrumbItems,
+    })}</script>`
+  )
+
+  return result.replace(/<\/head>/i, `${tags.join('')}\n</head>`)
+}
+
+function sendHtml(res, statusCode, html, headers = {}, method = 'GET') {
+  res.statusCode = statusCode
+  res.setHeader('Content-Type', 'text/html; charset=utf-8')
+  Object.entries(headers).forEach(([name, value]) => res.setHeader(name, value))
+  res.end(method === 'HEAD' ? undefined : html)
+}
+
+export default async function handler(req, res) {
+  let shell
+  try {
+    shell = await getShell()
+  } catch (error) {
+    console.error('SEO HTML shell could not be loaded:', error)
+    sendHtml(res, 500, 'Unable to load the website.')
+    return
+  }
+
+  const rawPath = Array.isArray(req.query?.path) ? req.query.path[0] : req.query?.path
+  const pathname = typeof rawPath === 'string' && rawPath.startsWith('/') ? rawPath : `/${rawPath || ''}`
+  const route = routeDefinitions.find((definition) => definition.pattern.test(pathname))
+  if (!route || !['GET', 'HEAD'].includes(req.method || 'GET')) {
+    sendHtml(res, 404, replaceHeadMetadata(shell, {
+      title: `${SITE_NAME} | Page not found`,
+      description: 'हा पृष्ठ उपलब्ध नाही.',
+      canonicalUrl: SITE_URL,
+      type: 'website',
+      image: '',
+      schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Page not found', inLanguage: 'mr' },
+      breadcrumbItems: [],
+    }, 'noindex,nofollow'), { 'Cache-Control': 'no-store' }, req.method)
+    return
+  }
+
+  const match = pathname.match(route.pattern)
+  let slug = route.slug || ''
+  try {
+    if (!slug && match) slug = decodeURIComponent(match[1])
+  } catch {
+    sendHtml(res, 400, shell, { 'Cache-Control': 'no-store' }, req.method)
+    return
+  }
+  const fallbackPath = pathname.replace(/\/+$/, '') || '/'
+
+  let record
+  try {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 7000)
+    let response
+    try {
+      response = await fetch(`${BACKEND_URL}${route.endpoint(slug)}`, {
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      })
+    } finally {
+      clearTimeout(timeout)
+    }
+    if (response.status === 404) {
+      sendHtml(res, 404, replaceHeadMetadata(shell, {
+        title: `${SITE_NAME} | Page not found`,
+        description: 'हा पृष्ठ उपलब्ध नाही.',
+        canonicalUrl: `${SITE_URL}${fallbackPath}`,
+        type: 'website',
+        image: '',
+        schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Page not found', inLanguage: 'mr' },
+        breadcrumbItems: [],
+      }, 'noindex,nofollow'), { 'Cache-Control': 'no-store' }, req.method)
+      return
+    }
+    if (!response.ok) throw new Error(`Metadata API returned ${response.status}`)
+    const payload = await response.json()
+    record = payload?.[route.collection]
+    if (!record || typeof record !== 'object') throw new Error(`Metadata API response is missing ${route.collection}`)
+  } catch (error) {
+    console.error(`SEO metadata lookup failed for ${fallbackPath}:`, error)
+    sendHtml(res, 503, shell, { 'Cache-Control': 'no-store', 'Retry-After': '30' }, req.method)
+    return
+  }
+
+  const metadata = metadataFor(route.collection, record, fallbackPath)
+  sendHtml(res, 200, replaceHeadMetadata(shell, metadata), { 'Cache-Control': CACHE_CONTROL }, req.method)
+}

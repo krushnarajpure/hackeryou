@@ -34,7 +34,7 @@ const articles = [
     category: 'सरकारी योजना',
     image: 'https://i0.wp.com/marathiudyojak.com/wp-content/uploads/2025/08/%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%AA%E0%A4%BE%E0%A4%B0%E0%A5%80-%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A5%80%E0%A4%AF-%E0%A4%AA%E0%A5%87%E0%A4%A8%E0%A5%8D%E0%A4%B6%E0%A4%A8-%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE-2025-%E2%80%93-%E0%A4%AA%E0%A5%87%E0%A4%A8%E0%A5%8D%E0%A4%B6%E0%A4%A8-%E0%A4%B2%E0%A4%BE%E0%A4%AD.jpg?resize=780%2C470&ssl=1',
     ogImage: 'https://i0.wp.com/marathiudyojak.com/wp-content/uploads/2025/08/%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%AA%E0%A4%BE%E0%A4%B0%E0%A5%80-%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A5%80%E0%A4%AF-%E0%A4%AA%E0%A5%87%E0%A4%A8%E0%A5%8D%E0%A4%B6%E0%A4%A8-%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE-2025-%E2%80%93-%E0%A4%AA%E0%A5%87%E0%A4%A8%E0%A5%8D%E0%A4%B6%E0%A4%A8-%E0%A4%B2%E0%A4%BE%E0%A4%AD.jpg?resize=1200%2C630&ssl=1',
-    canonicalUrl: 'https://marathiudyojak.com/vyapari-pension-yojana-2025-marathi/',
+    canonicalUrl: 'https://expressudyojak.vercel.app/articles/vyapari-pension-yojana-2025-marathi',
     seoTitle: 'व्यापारी आणि स्वयंरोजगार धारकांसाठी राष्ट्रीय पेन्शन योजना 2025',
     seoDescription: '१८ ते ४० वयोगटातील पात्र व्यापारी आणि स्वयंरोजगार धारकांसाठी राष्ट्रीय पेन्शन योजना, पात्रता, मासिक योगदान, फायदे, कागदपत्रे आणि अर्ज प्रक्रिया जाणून घ्या.',
     tags: ['व्यापारी पेन्शन योजना', 'सरकारी योजना', 'स्वयंरोजगार', 'व्यापारी', 'पेन्शन योजना'],

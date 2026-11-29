@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import expressLogoUrl from '../image/express-udyojak-logo.png'
+import { applySeoMetadata, SITE_NAME, SITE_URL } from '../utils/seoMetadata'
 
-export const SITE_URL = 'https://expressudyojak.vercel.app'
-export const SITE_NAME = 'Express Udyojak'
+export { SITE_NAME, SITE_URL }
 
 const routeMetadata = [
-  { pattern: /^\/$/, title: 'Express Udyojak | नवीन व्यवसाय कल्पना, सरकारी योजना आणि उद्योजक मार्गदर्शन', description: 'महाराष्ट्रातील उद्योजकांसाठी नवीन व्यवसाय कल्पना, कमी गुंतवणुकीचे उद्योग, सरकारी योजना आणि मशीनरी व फ्रँचायझी माहिती मराठीत वाचा.' },
+  { pattern: /^\/$/, title: 'Express Udyojak | मराठी व्यवसाय कल्पना व सरकारी योजना', description: 'महाराष्ट्रातील उद्योजकांसाठी नवीन व्यवसाय कल्पना, कमी गुंतवणुकीचे उद्योग, सरकारी योजना आणि मशीनरी व फ्रँचायझी माहिती मराठीत वाचा.' },
   { pattern: /^\/business-ideas\/?$/, title: 'नवीन व्यवसाय कल्पना आणि कमी गुंतवणुकीचे उद्योग | Express Udyojak', description: 'Maharashtra मधील नवीन Small Business Ideas, कमी गुंतवणुकीचे Business Ideas आणि उद्योग सुरू करण्याची माहिती मराठीत मिळवा.' },
   { pattern: /^\/guidance\/?$/, title: 'व्यवसाय मार्गदर्शन | Express Udyojak', description: 'महाराष्ट्रातील उद्योजकांसाठी व्यवसाय सुरू करण्याचे मार्गदर्शन, नियोजन आणि उपयुक्त माहिती मराठीत वाचा.' },
   { pattern: /^\/schemes\/?$/, title: 'सरकारी योजना महाराष्ट्र उद्योजकांसाठी | Express Udyojak', description: 'Entrepreneurs आणि small businesses साठी सरकारी योजना, पात्रता आणि अर्ज प्रक्रिया याबद्दल मराठी माहिती वाचा.' },
@@ -23,10 +23,20 @@ const routeMetadata = [
   { pattern: /^\/contact-us\/?$|^\/contact\/?$/, title: 'संपर्क करा | Express Udyojak', description: 'Express Udyojak टीमाशी व्यवसाय मार्गदर्शन किंवा website संबंधी प्रश्नांसाठी संपर्क साधा.' },
   { pattern: /^\/faq\/?$/, title: 'वारंवार विचारले जाणारे प्रश्न | Express Udyojak', description: 'Express Udyojak वेबसाइट, व्यवसाय लेख आणि माहिती सेवेबद्दल FAQ वाचा.' },
   { pattern: /^\/privacy-policy\/?$/, title: 'Privacy Policy | Express Udyojak', description: 'Express Udyojak वेबसाइटच्या privacy policy आणि data handling बाबतची माहिती.' },
+  { pattern: /^\/privacy-policy-2\/?$/, title: 'Privacy Policy | Express Udyojak', description: 'वेबसाइटवरील माहिती आणि वापरकर्ता गोपनीयतेबाबतचे धोरण वाचा.' },
   { pattern: /^\/terms-and-conditions\/?$/, title: 'Terms आणि Conditions | Express Udyojak', description: 'Express Udyojak वेबसाइट वापरण्याच्या अटी व शर्ती वाचा.' },
+  { pattern: /^\/dmca-notice\/?$/, title: 'कॉपीराइट सूचना (DMCA) | Express Udyojak', description: 'एक्सप्रेस उद्योजकवरील कॉपीराइटविषयक सूचना आणि सामग्रीबाबत तक्रार पाठवण्याची प्रक्रिया वाचा.' },
+  { pattern: /^\/affiliate-disclosure-marathi-udyojak\/?$/, title: 'Affiliate Disclosure | Express Udyojak', description: 'Affiliate links, संभाव्य मोबदला आणि एक्सप्रेस उद्योजकचे पारदर्शकता धोरण जाणून घ्या.' },
   { pattern: /^\/directory\/?$/, title: 'महाराष्ट्र व्यवसाय डिरेक्टरी | Express Udyojak', description: 'महाराष्ट्रातील व्यवसाय आणि उद्योजक माहिती एकाच ठिकाणी शोधा.' },
   { pattern: /^\/stories\/?$/, title: 'Marathi उद्योजक यशोगाथा | Express Udyojak', description: 'Marathi entrepreneurs आणि small business success stories प्रेरणादायी मराठी स्वरूपात वाचा.' },
   { pattern: /^\/books\/?$/, title: 'व्यवसाय पुस्तके आणि मार्गदर्शिका | Express Udyojak', description: 'व्यवसाय, उद्योजकता आणि Maharashtra entrepreneurship विषयक पुस्तके व मार्गदर्शिका.' },
+  { pattern: /^\/business-ideas\/[^/]+\/?$/, title: 'व्यवसाय कल्पना आणि उद्योग मार्गदर्शन | Express Udyojak', description: 'प्रकाशित व्यवसाय कल्पना आणि उपलब्ध माहिती वाचा.' },
+  { pattern: /^\/schemes\/[^/]+\/?$/, title: 'सरकारी योजना | Express Udyojak', description: 'सरकारी योजनेची पात्रता, लाभ आणि अर्ज प्रक्रियेची माहिती वाचा.' },
+  { pattern: /^\/stories\/[^/]+\/?$/, title: 'उद्योजक यशोगाथा | Express Udyojak', description: 'उद्योजकांचा व्यवसाय प्रवास आणि यशोगाथा वाचा.' },
+  { pattern: /^\/directory\/[^/]+\/?$/, title: 'महाराष्ट्र व्यवसाय डिरेक्टरी | Express Udyojak', description: 'मंजूर व्यवसायांची माहिती आणि उपलब्ध संपर्क तपशील पाहा.' },
+  { pattern: /^\/books\/[^/]+\/?$/, title: 'व्यवसाय पुस्तके | Express Udyojak', description: 'व्यवसाय आणि उद्योजकतेशी संबंधित पुस्तकाची माहिती वाचा.' },
+  { pattern: /^\/page\/[^/]+\/?$/, title: 'वेबसाइट पृष्ठ | Express Udyojak', description: 'एक्सप्रेस उद्योजकवरील या पृष्ठाची माहिती वाचा.' },
+  { pattern: /^\/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online\/?$/, title: 'समुदाय माहिती | Express Udyojak', description: 'एक्सप्रेस उद्योजकच्या समुदाय आणि संपर्कविषयक माहिती वाचा.' },
   { pattern: /^\/search\/?$/, title: 'शोधा | Express Udyojak', description: 'Express Udyojak मधील लेख, सरकारी योजना आणि व्यवसाय कल्पना शोधा.', noindex: true }
 ]
 
@@ -72,19 +82,6 @@ const canonicalAliases = new Map([
   ['/category/business-loans', '/business-loans']
 ])
 
-function ensureMeta({ name, property, content }) {
-  if (!content) return
-  const attribute = property ? 'property' : 'name'
-  const value = property || name
-  let element = document.head.querySelector(`meta[${attribute}="${value}"]`)
-  if (!element) {
-    element = document.createElement('meta')
-    element.setAttribute(attribute, value)
-    document.head.appendChild(element)
-  }
-  element.setAttribute('content', content)
-}
-
 function absoluteUrl(path) {
   if (!path) return `${SITE_URL}/`
   if (/^https?:\/\//i.test(path)) return path
@@ -114,29 +111,13 @@ export default function SeoHead() {
     const canonical = `${SITE_URL}${canonicalPath}`
 
     document.documentElement.lang = 'mr'
-    document.title = title
-    ensureMeta({ name: 'description', content: description })
-    ensureMeta({ name: 'robots', content: isPrivate || route?.noindex ? 'noindex,nofollow' : 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1' })
-    ensureMeta({ property: 'og:locale', content: 'mr_IN' })
-    ensureMeta({ property: 'og:type', content: 'website' })
-    ensureMeta({ property: 'og:site_name', content: SITE_NAME })
-    ensureMeta({ property: 'og:title', content: title })
-    ensureMeta({ property: 'og:description', content: description })
-    ensureMeta({ property: 'og:url', content: canonical })
-    ensureMeta({ property: 'og:image', content: absoluteUrl(expressLogoUrl) })
-    ensureMeta({ name: 'twitter:card', content: 'summary_large_image' })
-    ensureMeta({ name: 'twitter:title', content: title })
-    ensureMeta({ name: 'twitter:description', content: description })
-    ensureMeta({ name: 'twitter:image', content: absoluteUrl(expressLogoUrl) })
-    ensureMeta({ name: 'twitter:site', content: '@MUdyojak' })
-
-    let canonicalLink = document.head.querySelector('link[rel="canonical"]')
-    if (!canonicalLink) {
-      canonicalLink = document.createElement('link')
-      canonicalLink.setAttribute('rel', 'canonical')
-      document.head.appendChild(canonicalLink)
-    }
-    canonicalLink.setAttribute('href', canonical)
+    applySeoMetadata({
+      title,
+      description,
+      canonicalPath,
+      image: absoluteUrl(expressLogoUrl),
+      noindex: isPrivate || route?.noindex || !route,
+    })
 
     let orgSchema = document.head.querySelector('script[data-seo-schema="organization"]')
     if (!orgSchema) {

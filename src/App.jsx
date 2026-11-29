@@ -20,25 +20,58 @@ import logoUrl from './image/fallback-logo.svg'
 import expressLogoUrl from './image/express-udyojak-logo.png'
 import officialWebsiteSettings from '../shared/official-website-settings.json'
 import getVisitorId from './utils/visitorId'
+import { applySeoMetadata, normalizeSeoTitle } from './utils/seoMetadata'
 import './App.css'
 
 function mapBusinessIdea(idea) {
+  const investmentValue = Number(idea.investment)
   return {
     id: idea.slug || idea._id,
     title: idea.title,
     category: idea.category?.name || 'व्यवसाय',
-    investment: idea.investmentLabel || `₹${Number(idea.investment || 0).toLocaleString('mr-IN')}+`,
-    investmentValue: Number(idea.investment || 0),
-    profit: '30-40%',
+    investment: idea.investmentLabel || (investmentValue > 0 ? `₹${investmentValue.toLocaleString('mr-IN')}+` : 'माहिती उपलब्ध नाही'),
+    investmentValue: investmentValue > 0 ? investmentValue : null,
+    profit: 'तपशील उपलब्ध नाहीत',
     image: idea.images?.[0] || '',
     location: 'महाराष्ट्र',
     description: idea.description,
+    seo: idea.seo || {},
     machinery: idea.machinery,
     rawMaterials: idea.rawMaterials,
     licenses: idea.licenses,
     process: idea.process,
     marketing: idea.marketing
   }
+}
+
+function canonicalPathFromRecord(value, fallbackPath) {
+  if (typeof value !== 'string' || !value.trim()) return fallbackPath
+  try {
+    const canonical = new URL(value.trim(), SITE_URL)
+    if (canonical.origin !== new URL(SITE_URL).origin) return fallbackPath
+    return canonical.pathname || fallbackPath
+  } catch {
+    return fallbackPath
+  }
+}
+
+function setPageStructuredData({ name, description, canonicalPath, image }) {
+  const schema = document.createElement('script')
+  schema.type = 'application/ld+json'
+  schema.dataset.seoDynamicPage = 'true'
+  schema.textContent = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name,
+    description,
+    url: `${SITE_URL}${canonicalPath}`,
+    inLanguage: 'mr',
+    about: { '@type': 'Thing', name },
+    ...(image ? { primaryImageOfPage: { '@type': 'ImageObject', url: new URL(image, SITE_URL).href } } : {}),
+  })
+  document.head.querySelector('script[data-seo-dynamic-page]')?.remove()
+  document.head.appendChild(schema)
+  return () => schema.remove()
 }
 
 function useLiveIdeas() {
@@ -555,6 +588,24 @@ function PageDetails({ initialPage = null } = {}) {
       })
     return () => controller.abort()
   }, [slug, initialPage])
+  useEffect(() => {
+    if (!state.page) return
+    const page = state.page
+    applySeoMetadata({
+      title: normalizeSeoTitle(page.seoTitle || page.title),
+      description: page.seoDescription || page.excerpt || page.subtitle || 'एक्सप्रेस उद्योजकवरील या पृष्ठाची माहिती वाचा.',
+      canonicalPath: canonicalPathFromRecord(page.canonicalUrl, location.pathname),
+      image: page.featuredImage,
+      imageAlt: page.title,
+      breadcrumbName: page.title,
+    })
+    return setPageStructuredData({
+      name: page.title,
+      description: page.seoDescription || page.excerpt || page.subtitle || 'एक्सप्रेस उद्योजकवरील या पृष्ठाची माहिती वाचा.',
+      canonicalPath: canonicalPathFromRecord(page.canonicalUrl, location.pathname),
+      image: page.featuredImage,
+    })
+  }, [state.page, location.pathname])
   if (state.status === 'loading') return <><PageHeader title="पान लोड होत आहे" crumb={slug}/><div className="data-loading">माहिती लोड होत आहे…</div></>
   if (state.status === 'error' || !state.page) return <><PageHeader title="पान सापडले नाही" crumb={slug}/><section className="section"><div className="container empty-state"><h2>Requested page उपलब्ध नाही</h2><Link to="/">मुख्यपृष्ठावर जा</Link></div></section></>
   return <>
@@ -1126,7 +1177,7 @@ function BusinessIdeas() {
   const filtered = liveIdeas.filter((idea) =>
     (idea.title.includes(query) || idea.category.includes(query)) &&
     (!categoryFilter || idea.category === categoryFilter) &&
-    (!maxInvestment || idea.investmentValue <= Number(maxInvestment))
+    (!maxInvestment || (idea.investmentValue !== null && idea.investmentValue <= Number(maxInvestment)))
   )
   return <>
     <PageHeader title="व्यवसाय कल्पना" subtitle="तुमच्या गुंतवणूक आणि कौशल्यानुसार योग्य कल्पना निवडा." crumb="व्यवसाय कल्पना" />
@@ -1142,11 +1193,29 @@ function BusinessIdeas() {
 
 function BusinessDetails() {
   const { id } = useParams()
+  const location = useLocation()
   const ideaState = useLiveIdeas()
   const liveIdeas = ideaState.ideas
   const detailState = useLiveItem(`/api/business-ideas/${encodeURIComponent(id)}`, 'idea')
   const listedIdea = liveIdeas.find((item) => String(item.id) === String(id))
   const idea = detailState.item ? mapBusinessIdea(detailState.item) : listedIdea
+  useEffect(() => {
+    if (!idea) return
+    const record = detailState.item
+    const title = normalizeSeoTitle(record?.seo?.title || idea.seo.title || idea.title)
+    const description = record?.seo?.description || idea.seo.description || idea.description || `व्यवसाय कल्पना: ${idea.title}.`
+    const canonicalPath = location.pathname
+    applySeoMetadata({
+      title,
+      description,
+      canonicalPath,
+      image: idea.image,
+      imageAlt: idea.title,
+      breadcrumbName: idea.title,
+      keywords: record?.seo?.keywords || idea.seo.keywords,
+    })
+    return setPageStructuredData({ name: idea.title, description, canonicalPath, image: idea.image })
+  }, [idea, detailState.item, location.pathname])
   if (!idea && detailState.status === 'loading') return <div className="data-loading" role="status">Business Idea लोड होत आहे…</div>
   if (!idea && detailState.status === 'error') return <section className="section"><div className="container"><div className="data-notice" role="alert">{detailState.error}</div><Link to="/business-ideas">सर्व Business Ideas पाहा</Link></div></section>
   if (!idea) return <section className="section"><div className="container"><div className="empty-state"><h1>Business Idea सापडली नाही</h1><p>ही कल्पना प्रकाशित नाही किंवा URL उपलब्ध नाही.</p><Link to="/business-ideas">सर्व Business Ideas पाहा</Link></div></div></section>
@@ -1257,8 +1326,27 @@ function SuccessStories() {
 
 function SuccessStoryDetails() {
   const { id } = useParams()
+  const location = useLocation()
   const detailState = useLiveItem(`/api/stories/${encodeURIComponent(id)}`, 'story')
   const story = detailState.item
+  useEffect(() => {
+    if (!story) return
+    const storyText = typeof story.story === 'string' ? story.story.replace(/\s+/g, ' ').trim() : ''
+    applySeoMetadata({
+      title: normalizeSeoTitle(story.seoTitle || story.title),
+      description: story.seoDescription || story.summary || storyText.slice(0, 155) || 'उद्योजकांचा व्यवसाय प्रवास आणि यशोगाथा वाचा.',
+      canonicalPath: location.pathname,
+      image: story.image,
+      imageAlt: story.title,
+      breadcrumbName: story.title,
+    })
+    return setPageStructuredData({
+      name: story.title,
+      description: story.seoDescription || story.summary || storyText.slice(0, 155) || 'उद्योजकांचा व्यवसाय प्रवास आणि यशोगाथा वाचा.',
+      canonicalPath: location.pathname,
+      image: story.image,
+    })
+  }, [story, location.pathname])
   if (!story && detailState.status === 'loading') return <div className="data-loading" role="status">Success Story लोड होत आहे…</div>
   if (!story && detailState.status === 'error') return <section className="section"><div className="container"><div className="data-notice" role="alert">{detailState.error}</div><Link to="/stories">सर्व Success Stories पाहा</Link></div></section>
   if (!story) return <section className="section"><div className="container"><div className="empty-state"><h1>Success Story सापडली नाही</h1><p>ही कथा प्रकाशित नाही किंवा URL उपलब्ध नाही.</p><Link to="/stories">सर्व Success Stories पाहा</Link></div></div></section>
@@ -1423,6 +1511,8 @@ function CategoryArchive({ categoryName = '' } = {}) {
 
   const categoryTitle = categoryName
     ? 'व्यवसाय कर्ज | Business Loans'
+    : slug === 'business-loans'
+      ? 'व्यवसाय कर्ज | Business Loans'
     : slug === 'entrepreneurship'
     ? 'उद्योजकता'
     : slug === 'sarkari-yojana'
@@ -1447,44 +1537,17 @@ function CategoryArchive({ categoryName = '' } = {}) {
     }
     const fallbackTitle = `${categoryTitle} लेख आणि व्यवसाय मार्गदर्शन`
     const fallbackDescription = `${categoryTitle} category मधील नवीन व्यवसाय कल्पना, उद्योग व्यवसाय माहिती आणि Maharashtra Business Opportunities मराठीत वाचा.`
-    const metadata = categoryNames[typeof slug === 'string' ? slug : ''] || {
+    const metadataKey = categoryName || (slug === 'business-loans' ? 'Business Loans' : typeof slug === 'string' ? slug : '')
+    const metadata = categoryNames[metadataKey] || {
       title: fallbackTitle,
       description: fallbackDescription
     }
     const title = `${metadata.title} | Express Udyojak`
-    const canonical = categoryName
-      ? `${SITE_URL}/business-loans`
-      : `${SITE_URL}/category/${encodeURIComponent(String(slug).replace(/\/+$/, ''))}`
-    document.title = title
-
-    const ensureMeta = (name, content, property = false) => {
-      if (!content) return
-      const selector = property ? `meta[property="${name}"]` : `meta[name="${name}"]`
-      let meta = document.head.querySelector(selector)
-      if (!meta) {
-        meta = document.createElement('meta')
-        meta.setAttribute(property ? 'property' : 'name', name)
-        document.head.appendChild(meta)
-      }
-      meta.setAttribute('content', content)
-    }
-    ensureMeta('description', metadata.description)
-    ensureMeta('robots', 'index,follow,max-image-preview:large')
-    ensureMeta('og:title', title, true)
-    ensureMeta('og:description', metadata.description, true)
-    ensureMeta('og:type', 'website', true)
-    ensureMeta('og:url', canonical, true)
-    ensureMeta('twitter:card', 'summary_large_image')
-    ensureMeta('twitter:title', title)
-    ensureMeta('twitter:description', metadata.description)
-
-    let canonicalLink = document.head.querySelector('link[rel="canonical"]')
-    if (!canonicalLink) {
-      canonicalLink = document.createElement('link')
-      canonicalLink.setAttribute('rel', 'canonical')
-      document.head.appendChild(canonicalLink)
-    }
-    canonicalLink.setAttribute('href', canonical)
+    const canonicalPath = categoryName || slug === 'business-loans'
+      ? '/business-loans'
+      : `/category/${encodeURIComponent(String(slug).replace(/\/+$/, ''))}`
+    const canonical = `${SITE_URL}${canonicalPath}`
+    applySeoMetadata({ title, description: metadata.description, canonicalPath })
 
     let breadcrumbSchema = document.head.querySelector('script[data-category-breadcrumb]')
     if (!breadcrumbSchema) {
@@ -1613,10 +1676,29 @@ function BusinessDirectory() {
 
 function SchemeDetails() {
   const { id } = useParams()
+  const location = useLocation()
   const schemeState = useLiveSchemes()
   const detailState = useLiveItem(`/api/schemes/${encodeURIComponent(id)}`, 'scheme')
   const listedScheme = schemeState.schemes.find((item) => String(item.id) === String(id))
   const scheme = detailState.item ? mapSchemeRecord(detailState.item) : listedScheme
+  useEffect(() => {
+    if (!scheme) return
+    const record = detailState.item
+    applySeoMetadata({
+      title: normalizeSeoTitle(record?.seoTitle || scheme.title),
+      description: record?.seoDescription || scheme.description || `योजना: ${scheme.title}.`,
+      canonicalPath: location.pathname,
+      image: record?.image,
+      imageAlt: scheme.title,
+      breadcrumbName: scheme.title,
+    })
+    return setPageStructuredData({
+      name: scheme.title,
+      description: record?.seoDescription || scheme.description || `योजना: ${scheme.title}.`,
+      canonicalPath: location.pathname,
+      image: record?.image,
+    })
+  }, [scheme, detailState.item, location.pathname])
   if (!scheme && detailState.status === 'loading') return <div className="data-loading" role="status">Scheme माहिती लोड होत आहे…</div>
   if (!scheme && detailState.status === 'error') return <section className="section"><div className="container"><div className="data-notice" role="alert">{detailState.error}</div><Link to="/schemes">सर्व योजना पाहा</Link></div></section>
   if (!scheme) return <section className="section"><div className="container"><div className="empty-state"><h1>योजना सापडली नाही</h1><p>ही योजना उपलब्ध नाही किंवा URL चुकीचा आहे.</p><Link to="/schemes">सर्व योजना पाहा</Link></div></div></section>
@@ -1643,11 +1725,30 @@ function SchemeDetails() {
 
 function BusinessDirectoryDetails() {
   const { id } = useParams()
+  const location = useLocation()
   const resourcePath = /^[a-f\d]{24}$/i.test(id)
     ? `/api/businesses/${encodeURIComponent(id)}`
     : `/api/businesses/slug/${encodeURIComponent(id)}`
   const detailState = useLiveItem(resourcePath, 'business')
   const business = detailState.item ? mapBusinessRecord(detailState.item) : null
+  useEffect(() => {
+    if (!business) return
+    const record = detailState.item
+    applySeoMetadata({
+      title: normalizeSeoTitle(record?.seoTitle || business.name),
+      description: record?.seoDescription || business.description || `${business.name} — ${business.category}, ${business.city}.`,
+      canonicalPath: location.pathname,
+      image: business.image,
+      imageAlt: business.name,
+      breadcrumbName: business.name,
+    })
+    return setPageStructuredData({
+      name: business.name,
+      description: record?.seoDescription || business.description || `${business.name} — ${business.category}, ${business.city}.`,
+      canonicalPath: location.pathname,
+      image: business.image,
+    })
+  }, [business, detailState.item, location.pathname])
   if (!business && detailState.status === 'loading') return <div className="data-loading" role="status">व्यवसाय माहिती लोड होत आहे…</div>
   if (!business && detailState.status === 'error') return <section className="section"><div className="container"><div className="data-notice" role="alert">{detailState.error}</div><Link to="/directory">व्यवसाय डिरेक्टरी पाहा</Link></div></section>
   if (!business) return <section className="section"><div className="container"><div className="empty-state"><h1>व्यवसाय सापडला नाही</h1><p>हा व्यवसाय उपलब्ध नाही किंवा मंजूर झालेला नाही.</p><Link to="/directory">व्यवसाय डिरेक्टरी पाहा</Link></div></div></section>
@@ -2133,7 +2234,11 @@ function ArticleDetails() {
       || (contentText
         ? `${contentText.slice(0, 145).replace(/\s+\S*$/, '')}…`
         : `${article.title} - Express Udyojak वर मराठीमध्ये वाचा`)
-    const canonicalUrl = `${SITE_URL}/articles/${article.id || article.slug}`
+    const canonicalPath = canonicalPathFromRecord(
+      article.canonicalUrl,
+      `/articles/${encodeURIComponent(article.id || article.slug)}`
+    )
+    const canonicalUrl = `${SITE_URL}${canonicalPath}`
     const schemaCategory = article.schemaCategory || ''
     const category = liveCategories.find((item) => item.name === schemaCategory || item.slug === schemaCategory)
     const categoryPath = category
@@ -2144,38 +2249,16 @@ function ArticleDetails() {
     const imageUrl = /^https?:\/\//i.test(article.ogImage || article.image || '')
       ? (article.ogImage || article.image)
       : `${SITE_URL}${(article.ogImage || article.image || '/favicon.svg').startsWith('/') ? '' : '/'}${article.ogImage || article.image || 'favicon.svg'}`
-    document.title = article.seoTitle || `${title} | Express Udyojak`
-    const ensureMeta = (name, content, property = false) => {
-      if (!content) return
-      const selector = property ? `meta[property="${name}"]` : `meta[name="${name}"]`
-      let meta = document.head.querySelector(selector)
-      if (!meta) {
-        meta = document.createElement('meta')
-        if (property) meta.setAttribute('property', name)
-        else meta.setAttribute('name', name)
-        document.head.appendChild(meta)
-      }
-      meta.setAttribute('content', content)
-    }
-    ensureMeta('description', description)
-    ensureMeta('keywords', (article.keywords || []).join(', '))
-    ensureMeta('og:title', title, true)
-    ensureMeta('og:description', description, true)
-    ensureMeta('og:image', imageUrl, true)
-    ensureMeta('og:url', canonicalUrl, true)
-    ensureMeta('og:type', 'article', true)
-    ensureMeta('twitter:card', 'summary_large_image')
-    ensureMeta('twitter:title', document.title)
-    ensureMeta('twitter:description', description)
-    ensureMeta('twitter:image', imageUrl)
-    ensureMeta('robots', 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1')
-    let canonical = document.head.querySelector('link[rel="canonical"]')
-    if (!canonical) {
-      canonical = document.createElement('link')
-      canonical.setAttribute('rel', 'canonical')
-      document.head.appendChild(canonical)
-    }
-    canonical.setAttribute('href', canonicalUrl)
+    const seoTitle = normalizeSeoTitle(article.seoTitle || title)
+    applySeoMetadata({
+      title: seoTitle,
+      description,
+      canonicalPath,
+      image: imageUrl,
+      imageAlt: article.title,
+      type: 'article',
+      keywords: article.keywords,
+    })
 
     let schema = document.head.querySelector('script[data-marathi-udyojak-article]')
     if (!schema) {
@@ -2579,6 +2662,23 @@ function BookDetailsPage() {
       })
     return () => controller.abort()
   }, [slug])
+  useEffect(() => {
+    if (!book) return
+    applySeoMetadata({
+      title: normalizeSeoTitle(book.seoTitle || book.title),
+      description: book.seoDescription || book.description || `पुस्तक: ${book.title}.`,
+      canonicalPath: `/books/${encodeURIComponent(book.slug || slug)}`,
+      image: book.coverImage,
+      imageAlt: `${book.title} cover`,
+      breadcrumbName: book.title,
+    })
+    return setPageStructuredData({
+      name: book.title,
+      description: book.seoDescription || book.description || `पुस्तक: ${book.title}.`,
+      canonicalPath: `/books/${encodeURIComponent(book.slug || slug)}`,
+      image: book.coverImage,
+    })
+  }, [book, slug])
   const addToCart = () => {
     if (!book || book.productType !== 'physical') return setNotice('Digital delivery is not available yet.')
     const cart = readBookCart()

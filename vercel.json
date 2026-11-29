@@ -17,8 +17,49 @@
       "destination": "https://hackeryou.onrender.com/uploads/:path*"
     },
     {
+      "source": "/articles/:slug",
+      "destination": "/api/seo-render?path=/articles/:slug"
+    },
+    {
+      "source": "/business-ideas/:slug",
+      "destination": "/api/seo-render?path=/business-ideas/:slug"
+    },
+    {
+      "source": "/schemes/:slug",
+      "destination": "/api/seo-render?path=/schemes/:slug"
+    },
+    {
+      "source": "/page/:slug",
+      "destination": "/api/seo-render?path=/page/:slug"
+    },
+    {
+      "source": "/stories/:slug",
+      "destination": "/api/seo-render?path=/stories/:slug"
+    },
+    {
+      "source": "/directory/:slug",
+      "destination": "/api/seo-render?path=/directory/:slug"
+    },
+    {
+      "source": "/books/:slug",
+      "destination": "/api/seo-render?path=/books/:slug"
+    },
+    {
+      "source": "/privacy-policy-2",
+      "destination": "/api/seo-render?path=/privacy-policy-2"
+    },
+    {
+      "source": "/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online",
+      "destination": "/api/seo-render?path=/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/seo-render.js": {
+      "includeFiles": ["dist/index.html"]
+    }
+  }
 }
