@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft, ArrowRight, ArrowUp, BadgeIndianRupee, Building2, CalendarDays, ChevronRight, CircleUserRound, Clock3, Eye, FileCheck, ImagePlus, Landmark, Laptop,
@@ -13,6 +13,7 @@ import PopularPostsSidebar from './components/PopularPostsSidebar'
 import SeoHead, { SITE_URL } from './components/SeoHead'
 import GoogleAnalytics from './components/GoogleAnalytics'
 import WebsiteAnalytics from './components/WebsiteAnalytics'
+import TissuePaperArticleContent from './components/TissuePaperArticleContent'
 import { normalizeWebsiteSettings, useSetWebsiteSettings, useWebsiteSettings } from './context/websiteSettings'
 import { WebsiteSettingsProvider } from './context/WebsiteSettingsContext'
 import DOMPurify from 'dompurify'
@@ -21,6 +22,13 @@ import expressLogoUrl from './image/express-udyojak-logo.png'
 import officialWebsiteSettings from '../shared/official-website-settings.json'
 import getVisitorId from './utils/visitorId'
 import { applySeoMetadata, normalizeSeoTitle } from './utils/seoMetadata'
+import {
+  parseYouTubeVideoId,
+  readTissuePaperVideos,
+  serializeTissuePaperVideos,
+  TISSUE_PAPER_ARTICLE_SLUG
+} from './utils/tissuePaperVideos'
+import { uploadArticleImage } from './utils/uploadArticleImage'
 import './App.css'
 
 function mapBusinessIdea(idea) {
@@ -120,6 +128,11 @@ function mapArticleRecord(article) {
     seoDescription: article.seoDescription,
     canonicalUrl: article.canonicalUrl,
     ogImage: article.ogImage,
+    ogTitle: article.ogTitle,
+    ogDescription: article.ogDescription,
+    imageAlt: article.imageAlt,
+    robotsIndex: article.robotsIndex,
+    robotsFollow: article.robotsFollow,
     tags: article.tags,
     keywords: article.keywords,
     commentCount: Array.isArray(article.comments) ? article.comments.filter((comment) => comment.isApproved !== false).length : article.commentCount,
@@ -236,8 +249,9 @@ async function searchWebsite(query, signal) {
 }
 
 function useLiveItem(path, property) {
-  const [state, setState] = useState({ path, status: 'loading', item: null, error: null })
+  const [state, setState] = useState({ path, status: path ? 'loading' : 'idle', item: null, error: null })
   useEffect(() => {
+    if (!path) return undefined
     const controller = new AbortController()
     setState({ path, status: 'loading', item: null, error: null })
     fetch(path, { signal: controller.signal })
@@ -255,6 +269,7 @@ function useLiveItem(path, property) {
       })
     return () => controller.abort()
   }, [path, property])
+  if (!path) return { path, status: 'idle', item: null, error: null }
   return state.path === path ? state : { path, status: 'loading', item: null, error: null }
 }
 
@@ -2134,13 +2149,16 @@ function CmegpLoanVideo() {
   )
 }
 
-function ArticleDetails() {
-  const { id } = useParams()
+function ArticleDetails({ previewArticle, isPreview = false }) {
+  const routeParams = useParams()
+  const id = routeParams.id || (isPreview ? previewArticle?.slug || previewArticle?._id : undefined)
   const articleState = useLiveArticles(0, 4)
   const liveCategories = useLiveCategories()
-  const detailState = useLiveItem(`/api/articles/slug/${encodeURIComponent(id)}`, 'article')
+  const detailState = useLiveItem(isPreview ? null : `/api/articles/slug/${encodeURIComponent(id)}`, 'article')
   const listedArticle = articleState.articles.find((item) => String(item.id) === String(id))
-  const article = detailState.item ? mapArticleRecord(detailState.item) : listedArticle
+  const article = isPreview && previewArticle
+    ? mapArticleRecord(previewArticle)
+    : detailState.item ? mapArticleRecord(detailState.item) : listedArticle
   const [relatedItems, setRelatedItems] = useState([])
   const [viewMetrics, setViewMetrics] = useState(null)
   const [commentCount, setCommentCount] = useState(article?.commentCount ?? 0)
@@ -2167,7 +2185,7 @@ function ArticleDetails() {
     return () => window.cancelAnimationFrame(frame)
   }, [article?.id, article?.image, article?.content])
   useEffect(() => {
-    if (!id) return undefined
+    if (isPreview || !id) return undefined
     const controller = new AbortController()
     fetch(`/api/articles/related/${encodeURIComponent(id)}?limit=3`, { signal: controller.signal })
       .then(async (response) => {
@@ -2183,10 +2201,10 @@ function ArticleDetails() {
         if (error.name !== 'AbortError') setRelatedItems([])
       })
     return () => controller.abort()
-  }, [id])
+  }, [id, isPreview])
   useEffect(() => {
     setViewMetrics(null)
-    if (!article || !detailState.item || detailState.status !== 'success') return undefined
+    if (isPreview || !article || !detailState.item || detailState.status !== 'success') return undefined
 
     const controller = new AbortController()
     const headers = { 'Content-Type': 'application/json' }
@@ -2212,7 +2230,7 @@ function ArticleDetails() {
         if (error.name !== 'AbortError') console.error('Article view tracking failed:', error)
       })
     return () => controller.abort()
-  }, [article?.id, detailState.item, detailState.status])
+  }, [article?.id, detailState.item, detailState.status, isPreview])
   useEffect(() => {
     if (!article) {
       document.title = detailState.status === 'not-found'
@@ -2255,8 +2273,13 @@ function ArticleDetails() {
       description,
       canonicalPath,
       image: imageUrl,
-      imageAlt: article.title,
+      imageAlt: article.imageAlt || article.title,
       type: 'article',
+      noindex: isPreview,
+      robotsIndex: !isPreview && article.robotsIndex !== false,
+      robotsFollow: !isPreview && article.robotsFollow !== false,
+      ogTitle: article.ogTitle ? normalizeSeoTitle(article.ogTitle) : undefined,
+      ogDescription: article.ogDescription || undefined,
       keywords: article.keywords,
     })
 
@@ -2305,7 +2328,7 @@ function ArticleDetails() {
       schema.remove()
       breadcrumbSchema.remove()
     }
-  }, [article, detailState.status, liveCategories])
+  }, [article, detailState.status, liveCategories, isPreview])
   if (!article && detailState.status === 'loading') return <div className="data-loading" role="status">Article लोड होत आहे…</div>
   if (!article && detailState.status === 'error') return <section className="section"><div className="container"><div className="data-notice" role="alert">{detailState.error}</div><Link to="/articles">सर्व लेख पाहा</Link></div></section>
   if (!article) return <section className="section"><div className="container"><div className="empty-state"><h1>लेख सापडला नाही</h1><p>हा लेख प्रकाशित नाही किंवा URL उपलब्ध नाही.</p><Link to="/articles">सर्व लेख पाहा</Link></div></div></section>
@@ -2326,7 +2349,36 @@ function ArticleDetails() {
     && normalizeArticleHeading(firstContentBlock.textContent) === normalizeArticleHeading(article.title)
   if (isTitleBlock) firstContentBlock.remove()
   const firstParagraph = articleContentDocument.body.firstElementChild
-  const articleContentHtml = DOMPurify.sanitize(articleContentDocument.body.innerHTML)
+  const sanitizedArticleContent = DOMPurify.sanitize(articleContentDocument.body.innerHTML)
+  const renderedArticleDocument = new DOMParser().parseFromString(sanitizedArticleContent, 'text/html')
+  if (article.id !== TISSUE_PAPER_ARTICLE_SLUG) {
+    renderedArticleDocument.querySelectorAll('a[data-article-youtube-video="true"]').forEach((link) => {
+      const videoId = parseYouTubeVideoId(link.getAttribute('href') || '')
+      if (!videoId) {
+        link.removeAttribute('data-article-youtube-video')
+        return
+      }
+
+      const frame = renderedArticleDocument.createElement('iframe')
+      frame.src = `https://www.youtube-nocookie.com/embed/${videoId}`
+      frame.title = link.textContent?.trim() || 'YouTube video'
+      frame.loading = 'lazy'
+      frame.referrerPolicy = 'strict-origin-when-cross-origin'
+      frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
+      frame.allowFullscreen = true
+      frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;'
+
+      const embed = renderedArticleDocument.createElement('div')
+      embed.className = 'article-youtube-video-embed'
+      embed.style.cssText = 'position:relative;width:100%;aspect-ratio:16/9;margin:1.5rem 0;overflow:hidden;'
+      embed.appendChild(frame)
+      const paragraph = link.parentElement?.tagName === 'P' && link.parentElement.children.length === 1
+        ? link.parentElement
+        : link
+      paragraph.replaceWith(embed)
+    })
+  }
+  const articleContentHtml = renderedArticleDocument.body.innerHTML
   const normalizedSubtitle = subtitle.toLocaleLowerCase()
   const normalizedLead = firstParagraph?.tagName === 'P'
     ? firstParagraph.textContent?.replace(/\s+/g, ' ').trim().toLocaleLowerCase()
@@ -2352,22 +2404,44 @@ function ArticleDetails() {
       />}
       variant="article"
       image={article.image}
-      imageAlt={article.title}
+      imageAlt={article.imageAlt || article.title}
       articleSlug={article.id}
       onCommentCountChange={setCommentCount}
       intro={displayIntro}
       socialLinks={<SiteSocialLinks className="article-detail-social-links" />}
       relatedItems={relatedItems}
+      isPreview={isPreview}
     >
       {article.id === 'cmegp-maharashtra-business-loan-subsidy-2026' && <CmegpLoanVideo />}
       {typeof article.content === 'string' && (
-        <div
-          className={`reference-rich-content${article.id === 'cmegp-maharashtra-business-loan-subsidy-2026' ? ' reference-rich-content--cmegp' : ''}`}
-          dangerouslySetInnerHTML={{ __html: articleContentHtml }}
-        />
+        article.id === TISSUE_PAPER_ARTICLE_SLUG
+          ? <TissuePaperArticleContent html={articleContentHtml} />
+          : <div
+            className={`reference-rich-content${article.id === 'cmegp-maharashtra-business-loan-subsidy-2026' ? ' reference-rich-content--cmegp' : ''}`}
+            dangerouslySetInnerHTML={{ __html: articleContentHtml }}
+          />
       )}
     </ArticleDetailLayout>
   </>
+}
+
+function ArticlePreviewPage() {
+  const [article, setArticle] = useState(null)
+
+  useEffect(() => {
+    const receivePreview = (event) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent) return
+      if (event.data?.type !== 'expressudyojak:article-preview:update') return
+      setArticle(event.data.article || null)
+    }
+
+    window.addEventListener('message', receivePreview)
+    window.parent.postMessage({ type: 'expressudyojak:article-preview:ready' }, window.location.origin)
+    return () => window.removeEventListener('message', receivePreview)
+  }, [])
+
+  if (!article) return <div className="article-preview-unavailable" role="status">Article preview is loading…</div>
+  return <ArticleDetails previewArticle={article} isPreview />
 }
 
 function AddBusinessIdea() {
@@ -2923,61 +2997,389 @@ function makeSlug(value) {
     .replace(/-{2,}/g, '-')
 }
 
-function RichTextEditor({ value, onChange, token }) {
+function RichTextEditor({ value, onChange, token, onError, sections = [], enhanced = false }) {
   const editorRef = useRef(null)
+  const savedRangeRef = useRef(null)
+  const selectedImageRef = useRef(null)
+  const [selectedImageKey, setSelectedImageKey] = useState(0)
+  const [imageAlt, setImageAlt] = useState('')
+  const [imageCaption, setImageCaption] = useState('')
+  const [imageWidth, setImageWidth] = useState(100)
+  const [imageAlignment, setImageAlignment] = useState('center')
+  const [uploadState, setUploadState] = useState(null)
+  const rememberSelection = () => {
+    const selection = window.getSelection()
+    if (selection?.rangeCount && editorRef.current?.contains(selection.anchorNode)) {
+      savedRangeRef.current = selection.getRangeAt(0).cloneRange()
+    }
+  }
+  const restoreSelection = () => {
+    const editor = editorRef.current
+    const selection = window.getSelection()
+    if (!editor || !selection) return
+    const range = savedRangeRef.current
+    if (range && editor.contains(range.commonAncestorContainer)) {
+      selection.removeAllRanges()
+      selection.addRange(range)
+    } else {
+      editor.focus()
+    }
+  }
+  const notifyContentChange = () => {
+    if (editorRef.current) onChange(editorRef.current.innerHTML)
+  }
   const exec = (command, argument = null) => {
-    editorRef.current?.focus()
+    rememberSelection()
+    restoreSelection()
     document.execCommand(command, false, argument)
-    onChange(editorRef.current?.innerHTML || '')
+    notifyContentChange()
+  }
+  const insertBlock = (html) => {
+    const editor = editorRef.current
+    if (!editor) return
+    rememberSelection()
+    restoreSelection()
+    document.execCommand('insertHTML', false, html)
+    notifyContentChange()
+  }
+  const escapeHtml = (value) => String(value || '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character])
+  const insertImageMarkup = (url, alt = '', caption = '') => {
+    const captionMarkup = caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ''
+    insertBlock(`<figure class="article-content-image" style="width:100%;max-width:100%;margin:1em auto;text-align:center"><img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" style="width:100%;height:auto">${captionMarkup}</figure><p></p>`)
+  }
+  const uploadFile = async (file, { targetImage = null, insert = true, progressLabel = 'Uploading image' } = {}) => {
+    setUploadState({ progress: 0, label: progressLabel })
+    try {
+      const media = await uploadArticleImage(file, {
+        token,
+        title: file.name,
+        altText: targetImage?.alt || file.name.replace(/\.[^.]+$/, ''),
+        caption: '',
+        onProgress: (progress) => setUploadState({ progress, label: progressLabel })
+      })
+      if (targetImage) {
+        targetImage.src = media.url
+        targetImage.dataset.mediaId = media._id || ''
+        notifyContentChange()
+      } else if (insert) {
+        insertImageMarkup(media.url, file.name.replace(/\.[^.]+$/, ''))
+      }
+      setUploadState({ progress: 100, label: 'Image uploaded' })
+      return media
+    } catch (uploadError) {
+      setUploadState(null)
+      onError(uploadError.message || 'Image upload failed.')
+      throw uploadError
+    }
+  }
+  const openImagePicker = (targetImage = null) => {
+    rememberSelection()
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.multiple = !targetImage
+    input.accept = 'image/jpeg,image/png,image/webp'
+    input.onchange = async () => {
+      const files = Array.from(input.files || [])
+      if (!files.length) return
+      for (let index = 0; index < files.length; index += 1) {
+        try {
+          await uploadFile(files[index], {
+            targetImage,
+            progressLabel: targetImage ? 'Replacing image' : `Uploading image ${index + 1} of ${files.length}`
+          })
+        } catch {
+          return
+        }
+      }
+    }
+    input.click()
+  }
+  const getImageFigure = (image) => {
+    let figure = image.closest('figure')
+    if (!figure) {
+      figure = document.createElement('figure')
+      figure.className = 'article-content-image'
+      image.replaceWith(figure)
+      figure.append(image)
+    }
+    return figure
+  }
+  const updateImageLayout = (image, alignment, width) => {
+    const figure = getImageFigure(image)
+    figure.classList.add('article-content-image')
+    figure.style.textAlign = alignment
+    figure.style.width = `${width}%`
+    figure.style.maxWidth = '100%'
+    figure.style.marginLeft = alignment === 'right' ? 'auto' : alignment === 'center' ? 'auto' : '0'
+    figure.style.marginRight = alignment === 'left' ? 'auto' : alignment === 'center' ? 'auto' : '0'
+    image.style.width = '100%'
+    image.style.height = 'auto'
+    notifyContentChange()
+  }
+  const applyImageAlt = (value) => {
+    const image = selectedImageRef.current
+    if (!image) return
+    image.alt = value
+    setImageAlt(value)
+    notifyContentChange()
+  }
+  const applyImageCaption = (value) => {
+    const image = selectedImageRef.current
+    if (!image) return
+    const figure = getImageFigure(image)
+    let caption = figure.querySelector('figcaption')
+    if (value && !caption) {
+      caption = document.createElement('figcaption')
+      figure.append(caption)
+    }
+    if (caption) {
+      caption.textContent = value
+      if (!value) caption.remove()
+    }
+    setImageCaption(value)
+    notifyContentChange()
+  }
+  const changeImageAlignment = (value) => {
+    const image = selectedImageRef.current
+    if (!image) return
+    setImageAlignment(value)
+    updateImageLayout(image, value, imageWidth)
+  }
+  const changeImageWidth = (value) => {
+    const width = Math.max(10, Math.min(100, Number(value) || 100))
+    setImageWidth(width)
+    if (selectedImageRef.current) updateImageLayout(selectedImageRef.current, imageAlignment, width)
+  }
+  const removeSelectedImage = () => {
+    const image = selectedImageRef.current
+    if (!image || !window.confirm('Remove this image from the article? The stored media file will be kept.')) return
+    const figure = image.closest('figure')
+    if (figure && editorRef.current?.contains(figure)) figure.remove()
+    else image.remove()
+    selectedImageRef.current = null
+    setSelectedImageKey(0)
+    notifyContentChange()
+  }
+  const fileFromSource = async (source, index) => {
+    if (!/^data:image\/(?:jpeg|png|webp);base64,/i.test(source) && !/^https?:\/\//i.test(source)) {
+      throw new Error('This clipboard image format is not supported.')
+    }
+    const response = await fetch(source)
+    if (!response.ok) throw new Error('Clipboard image could not be read.')
+    const blob = await response.blob()
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(blob.type)) {
+      throw new Error('Clipboard images must be JPG, PNG, or WebP.')
+    }
+    const extension = blob.type === 'image/jpeg' ? 'jpg' : blob.type.split('/')[1]
+    return new File([blob], `pasted-image-${index}.${extension}`, { type: blob.type })
+  }
+  const handlePaste = async (event) => {
+    const clipboard = event.clipboardData
+    const clipboardFiles = Array.from(clipboard.files || [])
+    const itemFiles = Array.from(clipboard.items || [])
+      .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+      .map((item) => item.getAsFile())
+      .filter(Boolean)
+    const files = [...new Map([...clipboardFiles, ...itemFiles]
+      .filter((file) => file.type.startsWith('image/'))
+      .map((file) => [`${file.name}:${file.size}:${file.type}`, file])).values()]
+    const html = clipboard.getData('text/html')
+    const parsedHtml = html ? new DOMParser().parseFromString(html, 'text/html') : null
+    const pastedImages = Array.from(parsedHtml?.querySelectorAll('img[src]') || [])
+      .map((image) => ({ src: image.getAttribute('src') || '', alt: image.getAttribute('alt') || '' }))
+    const needsUpload = pastedImages.filter((image) => image.src.startsWith('data:image/') || /^https?:\/\//i.test(image.src))
+    if (!files.length && pastedImages.length && !needsUpload.length) {
+      event.preventDefault()
+      onError('This clipboard image source is not supported. Copy the image itself and try again.')
+      return
+    }
+    if (!files.length && !needsUpload.length) return
+    event.preventDefault()
+    rememberSelection()
+    const text = clipboard.getData('text/plain').trim()
+    const markup = text ? `<p>${escapeHtml(text).replace(/\r?\n/g, '<br>')}</p>` : ''
+    let imageMarkup = ''
+    let imageFiles
+    try {
+      imageFiles = files.length ? files : await Promise.all(needsUpload.map((image, index) => fileFromSource(image.src, index + 1)))
+    } catch (pasteError) {
+      onError(pasteError.message || 'Clipboard image could not be uploaded.')
+      return
+    }
+    try {
+      for (let index = 0; index < imageFiles.length; index += 1) {
+        const media = await uploadFile(imageFiles[index], {
+          insert: false,
+          progressLabel: `Uploading image ${index + 1} of ${imageFiles.length}`
+        })
+        const alt = pastedImages[index]?.alt || imageFiles[index].name.replace(/\.[^.]+$/, '')
+        imageMarkup += `<figure class="article-content-image" style="width:100%;max-width:100%;margin:1em auto;text-align:center"><img src="${escapeHtml(media.url)}" alt="${escapeHtml(alt)}" style="width:100%;height:auto"></figure>`
+      }
+      insertBlock(`${markup}${imageMarkup}<p></p>`)
+    } catch {
+      return
+    }
+  }
+  const handleDrop = async (event) => {
+    const files = Array.from(event.dataTransfer?.files || []).filter((file) => file.type.startsWith('image/'))
+    if (!files.length) return
+    event.preventDefault()
+    const editor = editorRef.current
+    let range = document.caretRangeFromPoint?.(event.clientX, event.clientY)
+    if (!range && document.caretPositionFromPoint) {
+      const position = document.caretPositionFromPoint(event.clientX, event.clientY)
+      if (position) {
+        range = document.createRange()
+        range.setStart(position.offsetNode, position.offset)
+        range.collapse(true)
+      }
+    }
+    if (editor && range && editor.contains(range.commonAncestorContainer)) savedRangeRef.current = range.cloneRange()
+    for (const file of files) {
+      try {
+        await uploadFile(file, { progressLabel: 'Uploading dropped image' })
+      } catch {
+        return
+      }
+    }
   }
   useEffect(() => {
     if (editorRef.current && editorRef.current.innerHTML !== (value || '')) {
       editorRef.current.innerHTML = value || ''
+      selectedImageRef.current = null
+      setSelectedImageKey(0)
     }
   }, [value])
+  useEffect(() => {
+    const selectedImage = selectedImageRef.current
+    if (!selectedImage || !editorRef.current?.contains(selectedImage)) return
+    const figure = selectedImage.closest('figure')
+    const width = Number.parseInt(figure?.style.width || selectedImage.style.width, 10)
+    setImageAlt(selectedImage.alt || '')
+    setImageCaption(figure?.querySelector('figcaption')?.textContent || '')
+    setImageWidth(Number.isFinite(width) ? Math.max(10, Math.min(100, width)) : 100)
+    setImageAlignment(figure?.style.textAlign || 'center')
+  }, [selectedImageKey])
   const insertLink = () => {
     const url = window.prompt('Article link URL')
-    if (url) exec('createLink', url)
+    if (!url) return
+    const trimmedUrl = url.trim()
+    const isHttpUrl = /^https?:\/\//i.test(trimmedUrl)
+    const isRelativeUrl = trimmedUrl.startsWith('/') && !trimmedUrl.startsWith('//') && !trimmedUrl.startsWith('/\\')
+    if (!trimmedUrl || !(isHttpUrl || isRelativeUrl || trimmedUrl.startsWith('#'))) {
+      onError('Use an HTTPS URL, a site-relative path, or an in-page anchor for links.')
+      return
+    }
+    exec('createLink', trimmedUrl)
   }
   const insertImage = () => {
+    if (enhanced) {
+      openImagePicker()
+      return
+    }
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = 'image/jpeg,image/png,image/webp'
     input.onchange = async () => {
       const file = input.files?.[0]
       if (!file) return
-      if (file.size > 5 * 1024 * 1024) {
-        window.alert('Image 5 MB पेक्षा लहान असावी.')
-        return
+      try {
+        const formData = new FormData()
+        formData.append('image', file)
+        formData.append('title', file.name)
+        formData.append('altText', file.name.replace(/\.[^.]+$/, ''))
+        const response = await fetch('/api/cms/media', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData
+        })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.message || 'Image upload failed.')
+        exec('insertImage', data.media.url)
+      } catch (uploadError) {
+        onError(uploadError.message || 'Image upload failed.')
       }
-      const formData = new FormData()
-      formData.append('image', file)
-      formData.append('title', file.name)
-      const response = await fetch('/api/cms/media', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData
-      })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.message || 'Image upload failed.')
-      exec('insertImage', data.media.url)
     }
     input.click()
   }
-  return <div className="cms-rich-editor">
-    <div className="cms-rich-toolbar" role="toolbar" aria-label="Article formatting">
+  const insertTable = () => insertBlock('<table><thead><tr><th>Heading 1</th><th>Heading 2</th></tr></thead><tbody><tr><td>Cell 1</td><td>Cell 2</td></tr><tr><td>Cell 3</td><td>Cell 4</td></tr></tbody></table><p></p>')
+  const insertYouTubeVideo = () => {
+    const url = window.prompt('YouTube video URL')
+    if (!url) return
+    const videoId = parseYouTubeVideoId(url.trim())
+    if (!videoId) {
+      onError('Enter a valid HTTPS YouTube or youtu.be URL.')
+      return
+    }
+    insertBlock(`<p><a href="https://www.youtube.com/watch?v=${videoId}" data-article-youtube-video="true">YouTube video</a></p>`)
+  }
+  if (!enhanced) return <div className="cms-rich-editor">
+      <div className="cms-rich-toolbar" role="toolbar" aria-label="Article formatting">
+      <button type="button" onClick={() => exec('formatBlock', 'h1')}>H1</button>
       <button type="button" onClick={() => exec('formatBlock', 'h2')}>H2</button>
       <button type="button" onClick={() => exec('formatBlock', 'h3')}>H3</button>
+      <button type="button" onClick={() => exec('formatBlock', 'h4')}>H4</button>
       <button type="button" onClick={() => exec('formatBlock', 'p')}>P</button>
+      <button type="button" onClick={() => exec('formatBlock', 'blockquote')}>Quote</button>
       <button type="button" onClick={() => exec('bold')}><b>B</b></button>
       <button type="button" onClick={() => exec('italic')}><i>I</i></button>
       <button type="button" onClick={() => exec('underline')}><u>U</u></button>
       <button type="button" onClick={() => exec('insertUnorderedList')}>• List</button>
       <button type="button" onClick={() => exec('insertOrderedList')}>1. List</button>
+      <button type="button" onClick={() => exec('justifyLeft')}>Align left</button>
+      <button type="button" onClick={() => exec('justifyCenter')}>Align center</button>
+      <button type="button" onClick={() => exec('justifyRight')}>Align right</button>
+      <button type="button" onClick={() => exec('hiliteColor', '#fff2a8')}>Highlight</button>
+      <button type="button" onClick={insertTable}>Table</button>
+      <button type="button" onClick={() => exec('insertHorizontalRule')}>Divider</button>
       <button type="button" onClick={insertLink}>Link</button>
       <button type="button" onClick={insertImage}>Image</button>
+      <button type="button" onClick={insertYouTubeVideo}>YouTube</button>
       <button type="button" onClick={() => exec('undo')}>Undo</button>
       <button type="button" onClick={() => exec('redo')}>Redo</button>
+    </div>
+    <div ref={editorRef} className="cms-rich-content" contentEditable suppressContentEditableWarning data-placeholder="Article content येथे लिहा..." onInput={(event) => onChange(event.currentTarget.innerHTML)} />
+  </div>
+  return <div className="cms-rich-editor">
+    <div className="article-editor-sticky-tools">
+      <div className="article-section-insert">
+        <span>Insert Section:</span>
+        {sections.map((section) => <button key={section.label} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => insertBlock(`<h2>${escapeHtml(section.heading)}</h2><p></p>`)}>{section.label}</button>)}
+      </div>
+      <div className="cms-rich-toolbar" role="toolbar" aria-label="Article formatting">
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('formatBlock', 'h2')}>H2</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('formatBlock', 'h3')}>H3</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('formatBlock', 'h4')}>H4</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('formatBlock', 'p')}>Paragraph</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('formatBlock', 'blockquote')}>Quote</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('bold')}><b>Bold</b></button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('italic')}><i>Italic</i></button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('underline')}><u>Underline</u></button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('insertUnorderedList')}>Bullet List</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('insertOrderedList')}>Numbered List</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={insertTable}>Table</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('insertHorizontalRule')}>Divider</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={insertLink}>Link</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={insertImage}>Image</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={insertYouTubeVideo}>YouTube</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('undo')}>Undo</button>
+        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => exec('redo')}>Redo</button>
+      </div>
+      {selectedImageKey > 0 && <div className="article-image-controls" aria-label="Selected image controls">
+        <strong>Selected image</strong>
+        <button type="button" onClick={() => openImagePicker(selectedImageRef.current)}>Replace Image</button>
+        <button type="button" onClick={removeSelectedImage}>Delete Image</button>
+        <label>Alt text<input value={imageAlt} maxLength={300} onChange={(event) => applyImageAlt(event.target.value)} /></label>
+        <label>Caption<input value={imageCaption} maxLength={300} onChange={(event) => applyImageCaption(event.target.value)} /></label>
+        <label>Align<select value={imageAlignment} onChange={(event) => changeImageAlignment(event.target.value)}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+        <label>Width (%)<input type="number" min="10" max="100" value={imageWidth} onChange={(event) => changeImageWidth(event.target.value)} /></label>
+      </div>}
+      {uploadState && <div className="article-image-upload-progress" role="status">
+        <span>{uploadState.label}: {uploadState.progress}%</span>
+        <progress max="100" value={uploadState.progress} />
+      </div>}
     </div>
     <div
       ref={editorRef}
@@ -2985,7 +3387,19 @@ function RichTextEditor({ value, onChange, token }) {
       contentEditable
       suppressContentEditableWarning
       data-placeholder="Article content येथे लिहा..."
-      onInput={(event) => onChange(event.currentTarget.innerHTML)}
+      onInput={(event) => { savedRangeRef.current = null; onChange(event.currentTarget.innerHTML) }}
+      onKeyUp={rememberSelection}
+      onMouseUp={rememberSelection}
+      onClick={(event) => {
+        const image = event.target.closest?.('img')
+        const selected = image && editorRef.current?.contains(image) ? image : null
+        selectedImageRef.current = selected
+        setSelectedImageKey((current) => selected ? current + 1 : 0)
+        rememberSelection()
+      }}
+      onPaste={handlePaste}
+      onDragOver={(event) => { if (Array.from(event.dataTransfer?.items || []).some((item) => item.kind === 'file' && item.type.startsWith('image/'))) event.preventDefault() }}
+      onDrop={handleDrop}
     />
   </div>
 }
@@ -3157,191 +3571,829 @@ function PageAdmin({ pages, setPages, saveJson }) {
   return <div className="cms-panel"><div className="cms-editor-head"><h2>Website pages</h2><button className="cms-primary" onClick={() => open(null)}>Create page</button></div><div className="cms-table-wrap"><table className="cms-table"><thead><tr><th>Name</th><th>Slug</th><th>Type</th><th>Status</th><th></th></tr></thead><tbody>{pages.map((page) => <tr key={page._id}><td>{page.title}</td><td>/{page.slug}</td><td>{page.pageType}</td><td>{page.status}</td><td><button className="cms-link" onClick={() => open(page)}>Edit</button></td></tr>)}</tbody></table></div></div>
 }
 
-function ArticleAdmin({ articles, setArticles, token, role, initialCreate = false }) {
-  const [selected, setSelected] = useState(() => initialCreate ? {
-    title: '', slug: '', category: '', subtitle: '', excerpt: '', content: '', image: '',
-    featuredImage: '', images: [], seoTitle: '', seoDescription: '', tagsText: '', additionalCategoriesText: '',
-    publicationDateInput: '', isPublished: false
-  } : null)
+function ArticleAdmin({ articles, setArticles, token, role, categories = [], initialCreate = false }) {
+  const createDraft = () => ({
+    title: '', slug: '', category: categories[0]?.name || '', subcategory: '', subtitle: '', excerpt: '', content: '',
+    image: '', featuredImage: '', imageAlt: '', imageCaption: '', images: [], seoTitle: '', seoDescription: '',
+    focusKeyword: '', secondaryKeywordsText: '', ogTitle: '', ogDescription: '', ogImage: '', canonicalUrl: '',
+    tagsText: '', additionalCategoriesText: '', publicationDateInput: '', publicationDateOriginal: null,
+    isPublished: false, robotsIndex: true, robotsFollow: true, keywordsText: '', status: 'draft',
+    tissuePaperVideos: [], draftVersion: 0, draftStatus: 'draft', publishedArticle: null
+  })
+  const [selected, setSelected] = useState(() => initialCreate ? createDraft() : null)
   const [error, setError] = useState('')
+  const [saveState, setSaveState] = useState('idle')
   const [entries, setEntries] = useState(articles)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [statusFilter, setStatusFilter] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
+  const [sort, setSort] = useState('newest')
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: articles.length })
+  const [statistics, setStatistics] = useState(null)
   const [featuredPreview, setFeaturedPreview] = useState('')
-  const [additionalImages, setAdditionalImages] = useState([])
+  const [featuredUploadProgress, setFeaturedUploadProgress] = useState(null)
   const [slugEdited, setSlugEdited] = useState(false)
+  const [previewMode, setPreviewMode] = useState('desktop')
+  const [previewVersion, setPreviewVersion] = useState('draft')
+  const [mobileTab, setMobileTab] = useState('editor')
+  const [revisions, setRevisions] = useState([])
+  const [revisionView, setRevisionView] = useState(null)
+  const [revisionCompare, setRevisionCompare] = useState(null)
+  const [revisionLoading, setRevisionLoading] = useState(false)
+  const [revisionError, setRevisionError] = useState('')
+  const [revisionPage, setRevisionPage] = useState(1)
+  const [revisionPagination, setRevisionPagination] = useState({ page: 1, pages: 1, total: 0 })
+  const [selectedIds, setSelectedIds] = useState([])
+  const previewFrameRef = useRef(null)
+  const saveQueueRef = useRef(Promise.resolve())
+  const savedSignatureRef = useRef('')
+  const draftVersionRef = useRef(0)
+  const articleIdRef = useRef(null)
+  const draftConflictRef = useRef(false)
+  const submitLockRef = useRef(false)
+  const [savedSignature, setSavedSignature] = useState('')
+  const canPublish = ['admin', 'super_admin'].includes(role)
+  const canArchive = ['admin', 'super_admin'].includes(role)
+
+  const toPayload = useCallback((draft) => {
+    const requestedDate = draft.publicationDateInput ? new Date(draft.publicationDateInput) : null
+    const validRequestedDate = requestedDate && !Number.isNaN(requestedDate.getTime()) ? requestedDate : null
+    const publicationDate = validRequestedDate
+      ? validRequestedDate.toISOString()
+      : draft.publicationDateOriginal || ''
+    const payload = {
+      title: draft.title,
+      slug: draft.slug,
+      category: draft.category || 'General',
+      subcategory: draft.subcategory || '',
+      subtitle: draft.subtitle || '',
+      excerpt: draft.excerpt || '',
+      content: draft.content || '',
+      image: draft.featuredImage || draft.image || '',
+      featuredImage: draft.featuredImage || draft.image || '',
+      imageAlt: draft.imageAlt || '',
+      imageCaption: draft.imageCaption || '',
+      images: Array.isArray(draft.images) ? draft.images : [],
+      seoTitle: draft.seoTitle || '',
+      seoDescription: draft.seoDescription || '',
+      focusKeyword: draft.focusKeyword || '',
+      secondaryKeywords: (draft.secondaryKeywordsText || '').split(',').map((item) => item.trim()).filter(Boolean),
+      keywords: (draft.keywordsText || '').split(',').map((item) => item.trim()).filter(Boolean),
+      canonicalUrl: draft.canonicalUrl || '',
+      ogTitle: draft.ogTitle || '',
+      ogDescription: draft.ogDescription || '',
+      ogImage: draft.ogImage || draft.featuredImage || draft.image || '',
+      tags: (draft.tagsText || '').split(',').map((item) => item.trim()).filter(Boolean),
+      additionalCategories: (draft.additionalCategoriesText || '').split(',').map((item) => item.trim()).filter(Boolean),
+      publicationDate,
+      isPublished: Boolean(draft.isPublished),
+      scheduledAt: validRequestedDate && validRequestedDate > new Date() ? validRequestedDate.toISOString() : '',
+      robotsIndex: draft.robotsIndex !== false,
+      robotsFollow: draft.robotsFollow !== false
+    }
+    return payload
+  }, [])
+  const toSignature = useCallback((draft) => JSON.stringify({
+    ...toPayload(draft),
+    ...(draft.slug === TISSUE_PAPER_ARTICLE_SLUG ? { tissuePaperVideos: draft.tissuePaperVideos || [] } : {})
+  }), [toPayload])
+  const updateTissuePaperVideos = (update) => {
+    setSelected((current) => {
+      if (!current || current.slug !== TISSUE_PAPER_ARTICLE_SLUG) return current
+      const currentVideos = current.tissuePaperVideos || []
+      const videos = typeof update === 'function' ? update(currentVideos) : update
+      return {
+        ...current,
+        tissuePaperVideos: videos,
+        content: serializeTissuePaperVideos(current.content, videos, { strict: false })
+      }
+    })
+  }
+  const editorSections = [
+    { label: 'Business Information', heading: 'व्यवसायाची माहिती' },
+    { label: 'Investment', heading: 'गुंतवणूक' },
+    { label: 'Machinery', heading: 'मशीनरी' },
+    { label: 'Raw Material', heading: 'कच्चा माल' },
+    { label: 'Process', heading: 'व्यवसाय सुरू करण्याची प्रक्रिया' },
+    { label: 'Market', heading: 'बाजारपेठ' },
+    { label: 'Government Schemes', heading: 'सरकारी योजना' },
+    { label: 'Advertisement', heading: 'जाहिरात आणि विपणन' },
+    { label: 'FAQ', heading: 'वारंवार विचारले जाणारे प्रश्न' },
+    { label: 'Conclusion', heading: 'निष्कर्ष' }
+  ]
+  const categoryChildren = categories.filter((category) => String(category.parentCategory?._id || category.parentCategory || '') === String(categories.find((item) => item.name === selected?.category)?._id || ''))
+  const contentText = selected?.content
+    ? new DOMParser().parseFromString(DOMPurify.sanitize(selected.content, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }), 'text/html').body.textContent || ''
+    : ''
+  const wordCount = contentText.trim() ? contentText.trim().split(/\s+/).length : 0
+  const readingMinutes = Math.max(1, Math.ceil(wordCount / 200))
+  const sendPreviewUpdate = useCallback(() => {
+    if (!selected || !previewFrameRef.current?.contentWindow) return
+    const showPublishedVersion = previewVersion === 'published' && selected.publishedArticle
+    const previewSource = showPublishedVersion ? selected.publishedArticle : selected
+    const publicationDate = previewSource === selected && selected.publicationDateInput
+      ? new Date(selected.publicationDateInput).toISOString()
+      : previewSource.publicationDate || selected.publicationDateOriginal || ''
+    const previewContent = previewSource === selected
+      ? selected.slug === TISSUE_PAPER_ARTICLE_SLUG
+        ? serializeTissuePaperVideos(selected.content || '', selected.tissuePaperVideos || [], { strict: false })
+        : selected.content || ''
+      : previewSource.content || ''
+    const previewArticle = {
+      ...previewSource,
+      image: previewSource === selected ? featuredPreview || selected.featuredImage || selected.image || '' : previewSource.image || previewSource.featuredImage || '',
+      featuredImage: previewSource === selected ? featuredPreview || selected.featuredImage || selected.image || '' : previewSource.featuredImage || previewSource.image || '',
+      content: previewContent,
+      publicationDate,
+      readingTime: previewSource.readingTime || readingMinutes
+    }
+    previewFrameRef.current.contentWindow.postMessage({
+      type: 'expressudyojak:article-preview:update',
+      article: previewArticle
+    }, window.location.origin)
+  }, [featuredPreview, previewVersion, readingMinutes, selected])
+  const headingStats = (() => {
+    if (!selected?.content) return { headings: 0, hierarchyOk: true }
+    const documentContent = new DOMParser().parseFromString(DOMPurify.sanitize(selected.content), 'text/html')
+    const levels = [...documentContent.querySelectorAll('h1,h2,h3,h4')].map((heading) => Number(heading.tagName.slice(1)))
+    return { headings: levels.length, hierarchyOk: levels.every((level, index) => !index || level <= levels[index - 1] + 1) }
+  })()
+  const keyword = (selected?.focusKeyword || '').trim().toLocaleLowerCase()
+  const seoChecks = [
+    { label: 'SEO title length', ok: (selected?.seoTitle || selected?.title || '').length >= 30 && (selected?.seoTitle || selected?.title || '').length <= 65 },
+    { label: 'Meta description length', ok: (selected?.seoDescription || selected?.excerpt || '').length >= 70 && (selected?.seoDescription || selected?.excerpt || '').length <= 170 },
+    { label: 'Keyword in title', ok: Boolean(keyword && (selected?.seoTitle || selected?.title || '').toLocaleLowerCase().includes(keyword)) },
+    { label: 'Keyword in description', ok: Boolean(keyword && (selected?.seoDescription || selected?.excerpt || '').toLocaleLowerCase().includes(keyword)) },
+    { label: 'Keyword in URL', ok: Boolean(keyword && (selected?.slug || '').toLocaleLowerCase().includes(makeSlug(keyword))) },
+    { label: 'Image alt text', ok: Boolean(selected?.imageAlt?.trim()) },
+    { label: 'Internal links', ok: Boolean(selected?.content?.match(/href=["']\/(?!\/)/i)) },
+    { label: 'External links', ok: Boolean(selected?.content?.match(/href=["']https?:\/\//i)) },
+    { label: 'Heading structure', ok: headingStats.headings > 0 && headingStats.hierarchyOk },
+    { label: 'Readable content', ok: wordCount >= 300 }
+  ]
+  const seoScore = seoChecks.filter((check) => check.ok).length
+  const seoStatus = seoScore >= 8 ? 'Excellent' : seoScore >= 5 ? 'Good' : 'Needs Improvement'
+  const hasUnsavedChanges = Boolean(selected && toSignature(selected) !== savedSignature)
+
+  useEffect(() => {
+    sendPreviewUpdate()
+  }, [sendPreviewUpdate])
+
+  useEffect(() => {
+    if (!initialCreate || !selected || selected._id || savedSignatureRef.current) return
+    const signature = toSignature(selected)
+    savedSignatureRef.current = signature
+    setSavedSignature(signature)
+  }, [initialCreate, selected, toSignature])
+
+  useEffect(() => {
+    const handlePreviewReady = (event) => {
+      if (event.origin !== window.location.origin || event.source !== previewFrameRef.current?.contentWindow) return
+      if (event.data?.type === 'expressudyojak:article-preview:ready') sendPreviewUpdate()
+    }
+    window.addEventListener('message', handlePreviewReady)
+    return () => window.removeEventListener('message', handlePreviewReady)
+  }, [sendPreviewUpdate])
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return undefined
+    const warnBeforeUnload = (event) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warnBeforeUnload)
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload)
+  }, [hasUnsavedChanges])
+
   useEffect(() => {
     const controller = new AbortController()
-    const params = new URLSearchParams({ page: String(page), limit: '25', search })
+    const params = new URLSearchParams({ page: String(page), limit: '25', search, sort })
+    if (statusFilter) params.set('status', statusFilter)
+    if (categoryFilter) params.set('category', categoryFilter)
     fetch(`/api/cms/articles?${params}`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal
     })
       .then((response) => response.ok ? response.json() : response.json().then((data) => Promise.reject(new Error(data.message || 'Articles could not be loaded.'))))
-      .then((data) => { setEntries(data.articles); setPagination(data.pagination); setError('') })
+      .then((data) => {
+        setEntries(data.articles)
+        setPagination(data.pagination)
+        setStatistics(data.statistics)
+        setError('')
+      })
       .catch((loadError) => { if (loadError.name !== 'AbortError') setError(loadError.message) })
     return () => controller.abort()
-  }, [page, search, token])
-  const canPublish = ['admin', 'super_admin'].includes(role)
-  const canArchive = ['admin', 'super_admin'].includes(role)
-  const open = (article) => {
-    const draft = article ? {
-      ...structuredClone(article),
-      tagsText: (article.tags || []).join(', '),
-      additionalCategoriesText: (article.additionalCategories || []).join(', '),
-      publicationDateOriginal: article.publicationDate || null,
-      publicationDateInput: article.publicationDate
-        ? new Date(new Date(article.publicationDate).getTime() - new Date(article.publicationDate).getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  }, [page, search, statusFilter, categoryFilter, sort, token])
+
+  useEffect(() => {
+    if (!selected?._id) {
+      setRevisions([])
+      return undefined
+    }
+    const controller = new AbortController()
+    setRevisionLoading(true)
+    setRevisionError('')
+    fetch(`/api/articles/${selected._id}/revisions?page=${revisionPage}&limit=50`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal
+    })
+      .then(async (response) => {
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.message || 'Revision history could not be loaded.')
+        return data
+      })
+      .then((data) => {
+        setRevisions(Array.isArray(data.revisions) ? data.revisions : [])
+        setRevisionPagination(data.pagination || { page: revisionPage, pages: 1, total: data.revisions?.length || 0 })
+      })
+      .catch((loadError) => {
+        if (loadError.name !== 'AbortError') setRevisionError(loadError.message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRevisionLoading(false)
+      })
+    return () => controller.abort()
+  }, [selected?._id, selected?.draftVersion, revisionPage, token])
+
+  const open = (article, duplicate = false) => {
+    const editingData = article ? { ...structuredClone(article), ...(article.draft?.data || {}) } : null
+    const draft = editingData ? {
+      ...editingData,
+      isPublished: Boolean(article.isPublished),
+      publishedArticle: article.isPublished ? structuredClone(article) : null,
+      draftVersion: article.draft?.version || 0,
+      draftStatus: article.draft?.status || (article.isPublished ? 'published' : 'draft'),
+      tagsText: (editingData.tags || []).join(', '),
+      keywordsText: (editingData.keywords || []).join(', '),
+      secondaryKeywordsText: (editingData.secondaryKeywords || []).join(', '),
+      additionalCategoriesText: (editingData.additionalCategories || []).join(', '),
+      publicationDateOriginal: editingData.publicationDate || null,
+      publicationDateInput: editingData.publicationDate
+        ? new Date(new Date(editingData.publicationDate).getTime() - new Date(editingData.publicationDate).getTimezoneOffset() * 60000).toISOString().slice(0, 16)
         : ''
-    } : {
-      title: '', slug: '', category: '', subtitle: '', excerpt: '', content: '', image: '',
-      featuredImage: '', images: [], seoTitle: '', seoDescription: '', tagsText: '', additionalCategoriesText: '',
-      publicationDateInput: '', isPublished: false
+    } : createDraft()
+    if (draft.slug === TISSUE_PAPER_ARTICLE_SLUG) {
+      draft.tissuePaperVideos = readTissuePaperVideos(draft.content || '')
+    }
+    if (duplicate) {
+      delete draft._id
+      delete draft.draft
+      draft.slug = ''
+      draft.isPublished = false
+      draft.publishedArticle = null
+      draft.draftVersion = 0
+      draft.draftStatus = 'draft'
+      draft.scheduledAt = null
+      draft.archivedAt = null
+      draft.publicationDate = null
+      draft.publicationDateInput = ''
+      draft.publicationDateOriginal = null
+      draft.status = 'draft'
     }
     setSelected(draft)
     setFeaturedPreview(draft.featuredImage || draft.image || '')
-    setAdditionalImages(Array.isArray(draft.images) ? [...draft.images] : [])
-    setSlugEdited(Boolean(article?.slug))
-  }
-  const submit = async (event) => {
-    event.preventDefault()
+    setFeaturedUploadProgress(null)
+    setPreviewMode('desktop')
+    setPreviewVersion('draft')
+    setMobileTab('editor')
+    setRevisionView(null)
+    setRevisionCompare(null)
+    setRevisionPage(1)
+    setRevisionPagination({ page: 1, pages: 1, total: 0 })
+    draftVersionRef.current = draft.draftVersion || 0
+    articleIdRef.current = draft._id || null
+    draftConflictRef.current = false
+    setSlugEdited(Boolean(article?.slug) && !duplicate)
     setError('')
-    const formData = new FormData()
-    const payload = {
-      ...selected,
-      images: additionalImages,
-      publicationDate: selected.publicationDateInput === (selected.publicationDateOriginal
-        ? new Date(new Date(selected.publicationDateOriginal).getTime() - new Date(selected.publicationDateOriginal).getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-        : '')
-        ? selected.publicationDateOriginal || ''
-        : selected.publicationDateInput ? new Date(selected.publicationDateInput).toISOString() : '',
-        tags: selected.tagsText || '',
-        additionalCategories: (selected.additionalCategoriesText || '').split(',').map((item) => item.trim()).filter(Boolean)
+    setSaveState('idle')
+    setRevisionError('')
+    const signature = toSignature(draft)
+    savedSignatureRef.current = signature
+    setSavedSignature(signature)
+  }
+
+  const persist = useCallback(async (draft) => {
+    if (!draft.title?.trim()) throw new Error('Article title is required.')
+    if (!draft.content?.trim()) throw new Error('Add article content before saving.')
+    const payload = toPayload(draft)
+    if (draft.slug === TISSUE_PAPER_ARTICLE_SLUG) {
+      const videos = [...(draft.tissuePaperVideos || [])]
+      const existingUrls = new Set(videos.map((video) => String(video.url || '').trim()).filter(Boolean))
+      readTissuePaperVideos(draft.content || '').forEach((video) => {
+        if (!existingUrls.has(video.url)) videos.push(video)
+      })
+      payload.content = serializeTissuePaperVideos(draft.content, videos)
     }
-    delete payload._id
-    delete payload.tagsText
-    delete payload.additionalCategoriesText
-    delete payload.publicationDateInput
-    delete payload.publicationDateOriginal
-    delete payload.createdAt
-    delete payload.updatedAt
-    delete payload.author
-    delete payload.totalViews
-    delete payload.uniqueVisitors
-    delete payload.commentCount
-    formData.append('article', JSON.stringify(payload))
-    const image = event.currentTarget.elements.articleImage.files?.[0]
-    if (image) formData.append('image', image)
-    const response = await fetch(selected._id ? `/api/articles/${selected._id}` : '/api/articles', {
-      method: selected._id ? 'PUT' : 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData
+    const signature = toSignature(draft)
+    const operation = saveQueueRef.current.catch(() => undefined).then(async () => {
+      setSaveState('saving')
+      const articleId = draft._id || articleIdRef.current
+      const response = await fetch(articleId ? `/api/articles/${articleId}/draft` : '/api/articles/drafts', {
+        method: articleId ? 'PUT' : 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...payload,
+          ...(articleId ? { expectedVersion: draftVersionRef.current } : {})
+        })
+      })
+      const data = await response.json()
+      if (!response.ok) {
+        const saveError = new Error(data.message || 'Article draft save failed.')
+        saveError.status = response.status
+        throw saveError
+      }
+      const saved = data.article
+      if (!saved || typeof saved !== 'object' || !saved._id || !data.draft || !Number.isFinite(data.draft.version)) {
+        throw new Error('The server returned an invalid article draft after saving.')
+      }
+      articleIdRef.current = saved._id
+      draftVersionRef.current = data.draft.version
+      savedSignatureRef.current = signature
+      setSavedSignature(signature)
+      setSelected((current) => current ? {
+        ...current,
+        _id: saved._id,
+        slug: saved.slug,
+        isPublished: saved.isPublished,
+        archivedAt: saved.archivedAt,
+        draftVersion: data.draft.version,
+        draftStatus: data.draft.status,
+        draft: data.draft,
+        status: saved.archivedAt ? 'archived' : data.draft.status === 'scheduled' ? 'scheduled' : saved.isPublished ? 'published' : 'draft'
+      } : current)
+      const savedEntry = { ...saved, draft: data.draft }
+      const updateCurrent = (current) => saved._id
+        ? [savedEntry, ...current.filter((item) => item._id !== saved._id)]
+        : current
+      setEntries(updateCurrent)
+      setArticles(updateCurrent)
+      setSaveState('saved')
+      setRevisionPage(1)
+      return saved
     })
-    const data = await response.json()
-    if (!response.ok) throw new Error(data.message || 'Article save failed.')
-    const updateCurrent = (current) => selected._id
-      ? current.map((item) => item._id === data.article._id ? data.article : item)
-      : [data.article, ...current]
-    setEntries(updateCurrent)
-    setArticles(updateCurrent)
-    setSelected(null)
-  }
-  const changeStatus = async (article, action) => {
-    setError('')
+    saveQueueRef.current = operation
     try {
-      const response = await fetch(`/api/articles/${article._id}/${action}`, {
-        method: 'PATCH',
+      return await operation
+    } catch (saveError) {
+      if (saveError.status === 409) draftConflictRef.current = true
+      setSaveState('failed')
+      throw saveError
+    }
+  }, [setArticles, toPayload, toSignature, token])
+
+  useEffect(() => {
+    if (!selected?._id || draftConflictRef.current) return undefined
+    const originalDate = selected.publicationDateOriginal ? new Date(selected.publicationDateOriginal) : null
+    const originalDateInput = originalDate
+      ? new Date(originalDate.getTime() - originalDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+      : ''
+    if (selected.publicationDateInput && selected.publicationDateInput !== originalDateInput) return undefined
+    const snapshot = structuredClone(selected)
+    const signature = toSignature(snapshot)
+    if (signature === savedSignatureRef.current) return undefined
+    const timer = window.setTimeout(() => {
+      persist(snapshot).catch((saveError) => setError(saveError.message))
+    }, 1400)
+    return () => window.clearTimeout(timer)
+  }, [persist, selected, toSignature])
+
+  const submit = async (event, publish = false) => {
+    event?.preventDefault()
+    if (submitLockRef.current) return
+    if (publish) {
+      if (!canPublish) return setError('This account cannot publish articles.')
+      const action = selected.isPublished ? 'publish these article updates' : 'publish or schedule this article'
+      if (!window.confirm(`Continue and ${action}?`)) return
+    }
+    submitLockRef.current = true
+    setError('')
+    let draftSaved = false
+    try {
+      const saved = await persist(selected)
+      draftSaved = true
+      if (!publish) {
+        setError(`Draft saved: ${saved.title}`)
+        return
+      }
+      setSaveState('saving')
+      const response = await fetch(`/api/articles/${saved._id}/publish-draft`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedVersion: draftVersionRef.current })
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message || 'Article could not be published.')
+      if (!data.article?._id || !data.draft || !Number.isFinite(data.draft.version)) {
+        throw new Error('The server returned an invalid publish result.')
+      }
+      draftVersionRef.current = data.draft.version
+      const scheduled = Boolean(data.scheduled)
+      const publishedDate = data.article.publicationDate || null
+      const next = {
+        ...selected,
+        isPublished: data.article.isPublished,
+        scheduledAt: data.draft.scheduledAt || null,
+        publicationDateOriginal: publishedDate,
+        publicationDateInput: scheduled
+          ? selected.publicationDateInput
+          : publishedDate
+            ? new Date(new Date(publishedDate).getTime() - new Date(publishedDate).getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+            : '',
+        publishedArticle: data.article.isPublished ? data.article : selected.publishedArticle,
+        draftVersion: data.draft.version,
+        draftStatus: data.draft.status,
+        draft: data.draft,
+        status: data.draft.status === 'scheduled' ? 'scheduled' : data.article.isPublished ? 'published' : 'draft'
+      }
+      const signature = toSignature(next)
+      savedSignatureRef.current = signature
+      setSavedSignature(signature)
+      setSelected(next)
+      const publishedEntry = { ...data.article, draft: data.draft }
+      const updateCurrent = (current) => [publishedEntry, ...current.filter((item) => item._id !== saved._id)]
+      setEntries(updateCurrent)
+      setArticles(updateCurrent)
+      setSaveState('saved')
+      setRevisionPage(1)
+      setError(`${scheduled ? 'Scheduled' : 'Published'}: ${data.article.title}`)
+    } catch (saveError) {
+      setSaveState(draftSaved ? 'saved' : 'failed')
+      setError(saveError.message)
+    } finally {
+      submitLockRef.current = false
+    }
+  }
+  const uploadMedia = async (file, title, altText, caption = '') => {
+    if (!file) return ''
+    const media = await uploadArticleImage(file, {
+      token,
+      title,
+      altText,
+      caption,
+      onProgress: (progress) => setFeaturedUploadProgress(progress)
+    })
+    window.setTimeout(() => setFeaturedUploadProgress(null), 1200)
+    return media.url
+  }
+  const restoreRevision = async (revision) => {
+    if (!selected?._id || !window.confirm('Restore this version into the editor as a new draft? It will not be published.')) return
+    setRevisionError('')
+    try {
+      const response = await fetch(`/api/articles/${selected._id}/revisions/${revision._id}/restore-draft`, {
+        method: 'POST',
         headers: { Authorization: `Bearer ${token}` }
       })
       const data = await response.json()
-      if (!response.ok) throw new Error(data.message || 'Article status could not be updated.')
-      const updateCurrent = (current) => current.map((item) => item._id === article._id ? data.article : item)
+      if (!response.ok) throw new Error(data.message || 'Revision could not be restored.')
+      if (!data.draft?.data || !Number.isFinite(data.draft.version)) throw new Error('The server returned an invalid restored draft.')
+      const restored = data.draft.data
+      const publicationDate = restored.publicationDate || null
+      const next = {
+        ...selected,
+        ...restored,
+        isPublished: Boolean(data.article?.isPublished),
+        publishedArticle: selected.publishedArticle || (data.article?.isPublished ? data.article : null),
+        draft: data.draft,
+        draftVersion: data.draft.version,
+        draftStatus: data.draft.status,
+        publicationDateOriginal: publicationDate,
+        publicationDateInput: publicationDate
+          ? new Date(new Date(publicationDate).getTime() - new Date(publicationDate).getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+          : '',
+        tagsText: (restored.tags || []).join(', '),
+        keywordsText: (restored.keywords || []).join(', '),
+        secondaryKeywordsText: (restored.secondaryKeywords || []).join(', '),
+        additionalCategoriesText: (restored.additionalCategories || []).join(', '),
+        status: data.article?.isPublished ? 'published' : 'draft',
+        ...(restored.slug === TISSUE_PAPER_ARTICLE_SLUG ? { tissuePaperVideos: readTissuePaperVideos(restored.content || '') } : {})
+      }
+      draftVersionRef.current = data.draft.version
+      draftConflictRef.current = false
+      articleIdRef.current = selected._id
+      setSelected(next)
+      setFeaturedPreview(next.featuredImage || next.image || '')
+      setSaveState('saved')
+      setRevisionPage(1)
+      setRevisionView(null)
+      setRevisionCompare(null)
+      const signature = toSignature(next)
+      savedSignatureRef.current = signature
+      setSavedSignature(signature)
+      const restoredEntry = { ...data.article, draft: data.draft }
+      const updateCurrent = (current) => current.map((item) => item._id === restoredEntry._id ? restoredEntry : item)
       setEntries(updateCurrent)
       setArticles(updateCurrent)
+      setError('Revision restored as a draft. Publish it when ready.')
+    } catch (restoreError) {
+      setRevisionError(restoreError.message)
+    }
+  }
+  const changeStatus = async (article, action) => {
+    if (action === 'publish' && !window.confirm(`Publish "${article.title}"? This will make its saved draft public.`)) return
+    setError('')
+    try {
+      if (action === 'publish' && article.draft) {
+        const response = await fetch(`/api/articles/${article._id}/publish-draft`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` }
+        })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.message || 'Article could not be published.')
+        const articleWithDraft = { ...data.article, draft: data.draft }
+        const updateCurrent = (current) => current.map((item) => item._id === article._id ? articleWithDraft : item)
+        setEntries(updateCurrent)
+        setArticles(updateCurrent)
+      } else if (action === 'unpublish') {
+        const response = await fetch(`/api/articles/${article._id}/unpublish`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.message || 'Article could not be unpublished.')
+        const updateCurrent = (current) => current.map((item) => item._id === article._id ? data.article : item)
+        setEntries(updateCurrent)
+        setArticles(updateCurrent)
+      } else {
+        const response = await fetch(`/api/articles/${article._id}/${action}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.message || 'Article status could not be updated.')
+        const updateCurrent = (current) => current.map((item) => item._id === article._id ? data.article : item)
+        setEntries(updateCurrent)
+        setArticles(updateCurrent)
+      }
     } catch (statusError) {
       setError(statusError.message)
     }
   }
-  if (selected) return <form className="cms-panel cms-form" onSubmit={(event) => submit(event).catch((saveError) => setError(saveError.message))}>
-    <div className="cms-editor-head"><h2>{selected._id ? 'Edit article' : 'Create article'}</h2><button type="button" className="cms-secondary" onClick={() => setSelected(null)}>Back</button></div>
-    {error && <div className="cms-error" role="alert">{error}</div>}
-    <div className="cms-grid">
-      <label>Title<input required value={selected.title} onChange={(event) => {
-        const title = event.target.value
-        setSelected((current) => ({ ...current, title, slug: slugEdited ? current.slug : makeSlug(title) }))
-      }} /></label>
-      <label>URL Slug<input value={selected.slug || ''} onChange={(event) => { setSlugEdited(true); setSelected({ ...selected, slug: event.target.value }) }} /></label>
-      <label>Category<input value={selected.category || ''} placeholder="e.g. Business Loans" onChange={(event) => setSelected({ ...selected, category: event.target.value })} /></label>
-      <p className="cms-muted cms-span">Business Loans page वर article दाखवण्यासाठी Category मध्ये exact “Business Loans” वापरा.</p>
-      <label className="cms-span">Additional categories (comma separated)<input value={selected.additionalCategoriesText || ''} onChange={(event) => setSelected({ ...selected, additionalCategoriesText: event.target.value })} /></label>
-      <p className="cms-muted cms-span">Primary category न बदलता इतर category archives मध्ये लेख दाखवण्यासाठी exact category names द्या.</p>
-      <label>Featured image URL<input value={selected.featuredImage || selected.image || ''} onChange={(event) => { setSelected({ ...selected, featuredImage: event.target.value, image: event.target.value }); setFeaturedPreview(event.target.value) }} /></label>
-      <label>Upload featured image<input name="articleImage" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
-        const file = event.target.files?.[0]
-        if (!file) return
-        if (file.size > 5 * 1024 * 1024) { setError('Featured image 5 MB पेक्षा लहान असावी.'); event.target.value = ''; return }
-        setFeaturedPreview(URL.createObjectURL(file))
-      }} /></label>
-      <label className="cms-span">Subtitle<input value={selected.subtitle || ''} onChange={(event) => setSelected({ ...selected, subtitle: event.target.value })} /></label>
-      <label className="cms-span">Excerpt<textarea rows="3" maxLength="1000" value={selected.excerpt || ''} onChange={(event) => setSelected({ ...selected, excerpt: event.target.value })} /></label>
-      <label className="cms-span">Article content<RichTextEditor token={token} value={selected.content || ''} onChange={(content) => setSelected({ ...selected, content })} /></label>
-      <label>Tags (comma separated)<input value={selected.tagsText || ''} onChange={(event) => setSelected({ ...selected, tagsText: event.target.value })} /></label>
-      <label>Publication date / schedule<input type="datetime-local" value={selected.publicationDateInput || ''} onChange={(event) => setSelected({ ...selected, publicationDateInput: event.target.value })} /></label>
-      <label>SEO title<input value={selected.seoTitle || ''} onChange={(event) => setSelected({ ...selected, seoTitle: event.target.value })} /></label>
-      <label>Meta description<textarea value={selected.seoDescription || ''} onChange={(event) => setSelected({ ...selected, seoDescription: event.target.value })} /></label>
-      <section className="cms-article-media cms-span">
-        <h3>Featured Image Preview</h3>
-        {featuredPreview ? <img src={featuredPreview} alt="Featured preview" /> : <div className="cms-media-empty">No featured image selected</div>}
-      </section>
-      <section className="cms-article-media cms-span">
-        <h3>Additional Article Images</h3>
-        <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={async (event) => {
-          const files = [...(event.target.files || [])].slice(0, 8)
-          for (const file of files) {
-            if (file.size > 5 * 1024 * 1024) { setError('प्रत्येक additional image 5 MB पेक्षा लहान असावी.'); continue }
-            const formData = new FormData()
-            formData.append('image', file)
-            formData.append('title', file.name)
-            try {
-              const response = await fetch('/api/cms/media', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: formData })
-              const data = await response.json()
-              if (response.ok) setAdditionalImages((current) => [...current, data.media.url])
-              else setError(data.message || 'Additional image upload failed.')
-            } catch (uploadError) {
-              setError(uploadError.message)
-            }
-          }
-          event.target.value = ''
-        }} />
-        {additionalImages.length ? <div className="cms-additional-images">{additionalImages.map((url, index) => <div key={url}><img src={url} alt={`Additional ${index + 1}`} /><button type="button" onClick={() => setAdditionalImages((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove</button></div>)}</div> : <p className="cms-muted">Additional images preserve existing selection; uploaded images remain in Media Library.</p>}
-      </section>
-      <section className="article-admin-analytics cms-span" aria-label="Article analytics">
-        <h3>Article analytics</h3>
-        <div className="article-admin-metrics">
-          <div><strong>{Number(selected.totalViews || 0).toLocaleString('en-US')}</strong><span>Total Views</span></div>
-          <div><strong>{Number(selected.uniqueVisitors || 0).toLocaleString('en-US')}</strong><span>Unique Visitors</span></div>
-          <div><strong>{Number(selected.commentCount || 0).toLocaleString('en-US')}</strong><span>Comment Count</span></div>
+  const bulkAction = async (action) => {
+    if (!selectedIds.length) return
+    if (action === 'archive' && !window.confirm(`Archive ${selectedIds.length} selected article(s)?`)) return
+    setError('')
+    for (const id of selectedIds) {
+      const article = entries.find((item) => item._id === id)
+      if (article) await changeStatus(article, action)
+    }
+    setSelectedIds([])
+  }
+  const openPublished = () => {
+    if (!selected?.slug) return
+    window.open(`/articles/${encodeURIComponent(selected.slug)}`, '_blank', 'noopener,noreferrer')
+  }
+  const closeEditor = () => {
+    if (hasUnsavedChanges && !window.confirm('You have unsaved changes. Leave the editor and discard them?')) return
+    setSelected(null)
+    setFeaturedPreview('')
+    setFeaturedUploadProgress(null)
+    setRevisionView(null)
+    setRevisionCompare(null)
+    setPreviewMode('desktop')
+    setPreviewVersion('draft')
+    setMobileTab('editor')
+    articleIdRef.current = null
+    draftVersionRef.current = 0
+    draftConflictRef.current = false
+  }
+
+  if (selected) {
+    const dateLabel = selected.publicationDateInput
+      ? new Date(selected.publicationDateInput).toLocaleDateString('mr-IN', { year: 'numeric', month: 'long', day: 'numeric' })
+      : selected.publicationDateOriginal
+        ? new Date(selected.publicationDateOriginal).toLocaleDateString('mr-IN', { year: 'numeric', month: 'long', day: 'numeric' })
+        : 'प्रकाशित झाल्यावर तारीख दिसेल'
+    return <section className={`article-builder article-editor-overlay ${mobileTab === 'preview' ? 'show-preview' : ''} ${saveState === 'saving' ? 'article-editor-is-saving' : ''}`}>
+      <header className="article-builder-top">
+        <div>
+          <button type="button" className="cms-link" disabled={saveState === 'saving'} onClick={closeEditor}>← Article Manager</button>
+          <h2>{selected._id ? 'लेख संपादित करा' : 'नवीन लेख तयार करा'}</h2>
+          <span className="article-save-state" role="status">{saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : saveState === 'failed' ? 'Save failed' : selected._id ? 'Autosave on' : 'Draft not saved yet'}</span>
         </div>
-        <p><strong>Publication Date:</strong> {selected.publicationDate ? new Date(selected.publicationDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'Date unavailable'}</p>
-        <p><strong>Assigned Categories:</strong> {[selected.category, ...(selected.additionalCategoriesText || '').split(',').map((item) => item.trim())].filter(Boolean).join(', ') || 'General'}</p>
-      </section>
-      {canPublish ? <label className="cms-check"><input type="checkbox" checked={Boolean(selected.isPublished)} onChange={(event) => setSelected({ ...selected, isPublished: event.target.checked })} /> Published (future dates are scheduled)</label> : <p className="cms-muted cms-span">New articles are saved as drafts. An administrator can publish or schedule them.</p>}
-      <section className="cms-live-preview cms-span">
-        <h3>Live Article Preview</h3>
-        {featuredPreview && <img src={featuredPreview} alt="" />}
-        <h2>{selected.title || 'Article title preview'}</h2>
-        {selected.subtitle && <p>{selected.subtitle}</p>}
-        <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(selected.content || '<p>Content preview...</p>') }} />
-      </section>
-    </div><button className="cms-primary" type="submit">Save article</button>
-  </form>
+        <div className="article-builder-actions">
+          <button type="button" className="cms-secondary" onClick={() => {
+            setMobileTab('editor')
+            setPreviewMode((current) => current === 'full' ? 'desktop' : current)
+          }}>Editor</button>
+          <button type="button" className="cms-secondary" onClick={() => setMobileTab('preview')}>Preview</button>
+          <button type="button" className="cms-secondary" onClick={() => {
+            setMobileTab('preview')
+            setPreviewMode('full')
+          }}>Preview Article</button>
+          {selected.isPublished && <button type="button" className="cms-secondary" onClick={openPublished}>Open published</button>}
+          <button type="button" className="cms-secondary" disabled={saveState === 'saving'} onClick={(event) => submit(event)}>Save draft</button>
+          {canPublish && <button type="button" className="cms-primary" disabled={saveState === 'saving'} onClick={(event) => submit(event, true)}>{selected._id && selected.isPublished ? 'Update & publish' : 'Publish / schedule'}</button>}
+        </div>
+      </header>
+      {error && <div className={/^(Published|Scheduled|Draft saved|Revision restored):/.test(error) ? 'cms-success' : 'cms-error'} role={/^(Published|Scheduled|Draft saved|Revision restored):/.test(error) ? 'status' : 'alert'}>{error}</div>}
+      <div className={`article-builder-columns article-preview-${previewMode}`}>
+        <div className="article-builder-editor">
+          <section className="article-builder-section">
+            <h3>लेखाची माहिती</h3>
+            <div className="cms-grid">
+              <label className="cms-span">Article title<input required maxLength={180} value={selected.title || ''} onChange={(event) => {
+                const title = event.target.value
+                setSelected((current) => ({ ...current, title, slug: slugEdited ? current.slug : makeSlug(title) }))
+              }} /></label>
+              <label>URL slug<input required maxLength={180} value={selected.slug || ''} onChange={(event) => { setSlugEdited(true); setSelected({ ...selected, slug: makeSlug(event.target.value) }) }} /></label>
+              <label>Category<select value={selected.category || 'General'} onChange={(event) => setSelected({ ...selected, category: event.target.value, subcategory: '' })}>
+                <option value="General">General</option>
+                {categories.filter((category) => category.isActive !== false && !category.parentCategory).map((category) => <option key={category._id} value={category.name}>{category.name}</option>)}
+              </select></label>
+              {categoryChildren.length > 0 && <label>Subcategory<select value={selected.subcategory || ''} onChange={(event) => setSelected({ ...selected, subcategory: event.target.value })}><option value="">Select subcategory</option>{categoryChildren.map((category) => <option key={category._id} value={category.name}>{category.name}</option>)}</select></label>}
+              <label>Publish date / schedule<input type="datetime-local" value={selected.publicationDateInput || ''} onChange={(event) => setSelected({ ...selected, publicationDateInput: event.target.value })} /></label>
+              <label className="cms-span">Subtitle<input maxLength={220} value={selected.subtitle || ''} onChange={(event) => setSelected({ ...selected, subtitle: event.target.value })} /></label>
+              <label className="cms-span">Short description<textarea rows="3" maxLength={1000} value={selected.excerpt || ''} onChange={(event) => setSelected({ ...selected, excerpt: event.target.value })} /></label>
+              <label>Article tags<input value={selected.tagsText || ''} onChange={(event) => setSelected({ ...selected, tagsText: event.target.value })} placeholder="Comma-separated" /></label>
+              <label>Additional categories<input value={selected.additionalCategoriesText || ''} onChange={(event) => setSelected({ ...selected, additionalCategoriesText: event.target.value })} placeholder="Exact category names, optional" /></label>
+            </div>
+          </section>
+
+          <section className="article-builder-section">
+            <h3>Featured image</h3>
+            <div className="cms-grid">
+              <label className="cms-span">Upload JPG, PNG or WebP (max 5 MB)
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={async (event) => {
+                  try {
+                    const file = event.target.files?.[0]
+                    if (!file) return
+                    const image = await uploadMedia(file, file.name, selected.imageAlt || selected.title)
+                    setFeaturedPreview(image)
+                    setSelected((current) => ({ ...current, image, featuredImage: image, ogImage: current.ogImage || image }))
+                  } catch (uploadError) {
+                    setFeaturedUploadProgress(null)
+                    setError(uploadError.message)
+                  } finally {
+                    event.target.value = ''
+                  }
+                }} />
+              </label>
+              {featuredUploadProgress !== null && <div className="article-image-upload-progress cms-span" role="status"><span>Uploading featured image: {featuredUploadProgress}%</span><progress max="100" value={featuredUploadProgress} /></div>}
+              <label>Featured image URL<input value={selected.featuredImage || selected.image || ''} onChange={(event) => {
+                setSelected({ ...selected, featuredImage: event.target.value, image: event.target.value, ogImage: selected.ogImage || event.target.value })
+                setFeaturedPreview(event.target.value)
+              }} /></label>
+              <label>Image alt text<input maxLength={300} value={selected.imageAlt || ''} onChange={(event) => setSelected({ ...selected, imageAlt: event.target.value })} /></label>
+              <label className="cms-span">Image caption<input maxLength={300} value={selected.imageCaption || ''} onChange={(event) => setSelected({ ...selected, imageCaption: event.target.value })} /></label>
+              {featuredPreview && <div className="article-featured-preview cms-span"><img src={featuredPreview} alt={selected.imageAlt || selected.title || 'Featured image preview'} /><button type="button" className="cms-link cms-link-danger" onClick={() => {
+                if (!window.confirm('Remove this featured image from the article? The stored media file will be kept.')) return
+                setFeaturedPreview('')
+                setSelected({ ...selected, featuredImage: '', image: '', ogImage: selected.ogImage === featuredPreview ? '' : selected.ogImage })
+              }}>Remove image</button></div>}
+            </div>
+          </section>
+
+          <section className="article-builder-section">
+            <div className="article-editor-heading"><h3>Article content</h3><span>{wordCount} words · {Array.from(contentText).length} characters · {readingMinutes} min read</span></div>
+            <RichTextEditor enhanced token={token} sections={editorSections} value={selected.content || ''} onChange={(content) => setSelected((current) => {
+              const next = { ...current, content }
+              if (current.slug === TISSUE_PAPER_ARTICLE_SLUG) {
+                const pendingVideos = (current.tissuePaperVideos || []).filter((video) => !parseYouTubeVideoId(video.url || ''))
+                next.tissuePaperVideos = [...readTissuePaperVideos(content), ...pendingVideos]
+              }
+              return next
+            })} onError={(message) => setError(message)} />
+          </section>
+
+          <section className="article-builder-section article-revision-history">
+            <div className="article-editor-heading"><h3>Version History / Revision History</h3><span>{revisionPagination.total} saved revisions</span></div>
+            {revisionLoading && <p className="cms-muted">Loading revisions…</p>}
+            {revisionError && <p className="cms-error" role="alert">{revisionError}</p>}
+            {!revisionLoading && !revisionError && revisions.length === 0 && <p className="cms-muted">No saved revisions yet.</p>}
+            {revisionView && <div className="article-revision-preview">
+              <div><h4>{revisionView.newValue?.title || 'Previous article version'}</h4><button type="button" className="cms-secondary" onClick={() => setRevisionView(null)}>Close version</button></div>
+              <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(revisionView.newValue?.content || '') }} />
+            </div>}
+            {revisionCompare && <div className="article-revision-compare">
+              <div><h4>Current editor</h4><strong>{selected.title}</strong><p>{new DOMParser().parseFromString(DOMPurify.sanitize(selected.content || '', { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }), 'text/html').body.textContent?.slice(0, 1200)}</p></div>
+              <div><h4>Version {revisionCompare.versionNumber || '—'}</h4><strong>{revisionCompare.newValue?.title || 'Untitled version'}</strong><p>{new DOMParser().parseFromString(DOMPurify.sanitize(revisionCompare.newValue?.content || '', { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }), 'text/html').body.textContent?.slice(0, 1200)}</p></div>
+              <button type="button" className="cms-secondary" onClick={() => setRevisionCompare(null)}>Close comparison</button>
+            </div>}
+            <div className="article-revision-list">
+              {revisions.map((revision) => {
+                const status = revision.status || (revision.action === 'publish' || revision.action === 'scheduled-publish' ? 'published' : 'draft')
+                return <article className="article-revision-row" key={revision._id}>
+                  <div><strong>Version {revision.versionNumber || '—'} · {status}</strong><span>{revision.newValue?.title || revision.oldValue?.title || 'Untitled article'}</span></div>
+                  <div><time dateTime={revision.createdAt}>{revision.createdAt ? new Date(revision.createdAt).toLocaleString('mr-IN') : 'Date unavailable'}</time><span>Saved by {revision.editor?.name || 'Admin'}</span></div>
+                  <div className="article-revision-actions">
+                    <button type="button" className="cms-secondary" onClick={() => { setRevisionView(revision); setRevisionCompare(null) }}>View Previous Version</button>
+                    <button type="button" className="cms-secondary" onClick={() => { setRevisionCompare(revision); setRevisionView(null) }}>Compare Changes</button>
+                    <button type="button" className="cms-secondary" onClick={() => restoreRevision(revision)}>Restore This Version</button>
+                  </div>
+                </article>
+              })}
+            </div>
+            {revisionPagination.pages > 1 && <div className="article-revision-pagination">
+              <span>Page {revisionPagination.page} of {revisionPagination.pages}</span>
+              <button type="button" className="cms-secondary" disabled={revisionPage <= 1} onClick={() => setRevisionPage((current) => current - 1)}>Previous versions</button>
+              <button type="button" className="cms-secondary" disabled={revisionPage >= revisionPagination.pages} onClick={() => setRevisionPage((current) => current + 1)}>Older versions</button>
+            </div>}
+          </section>
+
+          {selected.slug === TISSUE_PAPER_ARTICLE_SLUG && <section className="article-builder-section tissue-paper-video-fields">
+            <h3>YouTube videos for this article</h3>
+            <p>Add YouTube or youtu.be links here. Videos appear as thumbnails and play inside this article.</p>
+            {(selected.tissuePaperVideos || []).map((video, index) => <div className="tissue-paper-video-fields-row" key={`tissue-video-${index}`}>
+              <label>YouTube URL<input type="url" value={video.url || ''} placeholder="https://youtu.be/…" onChange={(event) => updateTissuePaperVideos((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, url: event.target.value } : item))} /></label>
+              <label>Video title (optional)<input value={video.title || ''} maxLength={180} onChange={(event) => updateTissuePaperVideos((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, title: event.target.value } : item))} /></label>
+              <label className="cms-span">Description (optional)<textarea rows="2" value={video.description || ''} maxLength={500} onChange={(event) => updateTissuePaperVideos((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, description: event.target.value } : item))} /></label>
+              <button type="button" className="cms-link cms-link-danger" onClick={() => updateTissuePaperVideos((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove video</button>
+            </div>)}
+            <button type="button" className="cms-secondary" onClick={() => updateTissuePaperVideos((current) => [...current, { url: '', title: '', description: '' }])}>Add YouTube video</button>
+          </section>}
+
+          <section className="article-builder-section">
+            <h3>SEO & social metadata</h3>
+            <div className="cms-grid">
+              <label>SEO title<input maxLength={180} value={selected.seoTitle || ''} onChange={(event) => setSelected({ ...selected, seoTitle: event.target.value })} /><small>{(selected.seoTitle || selected.title || '').length}/65 recommended</small></label>
+              <label>Meta description<textarea rows="3" maxLength={320} value={selected.seoDescription || ''} onChange={(event) => setSelected({ ...selected, seoDescription: event.target.value })} /><small>{(selected.seoDescription || selected.excerpt || '').length}/160 recommended</small></label>
+              <label>Focus keyword<input value={selected.focusKeyword || ''} onChange={(event) => setSelected({ ...selected, focusKeyword: event.target.value })} /></label>
+              <label>Secondary keywords<input value={selected.secondaryKeywordsText || ''} onChange={(event) => setSelected({ ...selected, secondaryKeywordsText: event.target.value })} placeholder="Comma-separated" /></label>
+              <label>Canonical URL<input type="url" value={selected.canonicalUrl || ''} onChange={(event) => setSelected({ ...selected, canonicalUrl: event.target.value })} placeholder={`https://expressudyojak.vercel.app/articles/${selected.slug || ''}`} /></label>
+              <label>Open Graph image URL<input value={selected.ogImage || ''} onChange={(event) => setSelected({ ...selected, ogImage: event.target.value })} /></label>
+              <label>Open Graph title<input value={selected.ogTitle || ''} onChange={(event) => setSelected({ ...selected, ogTitle: event.target.value })} /></label>
+              <label>Open Graph description<textarea rows="2" value={selected.ogDescription || ''} onChange={(event) => setSelected({ ...selected, ogDescription: event.target.value })} /></label>
+              <label>Keywords<input value={selected.keywordsText || ''} onChange={(event) => setSelected({ ...selected, keywordsText: event.target.value })} placeholder="Comma-separated" /></label>
+              <label className="cms-check"><input type="checkbox" checked={selected.robotsIndex !== false} onChange={(event) => setSelected({ ...selected, robotsIndex: event.target.checked })} /> Allow indexing</label>
+              <label className="cms-check"><input type="checkbox" checked={selected.robotsFollow !== false} onChange={(event) => setSelected({ ...selected, robotsFollow: event.target.checked })} /> Allow link following</label>
+            </div>
+            <div className="article-seo-analysis">
+              <strong>SEO check: {seoStatus} ({seoScore}/10)</strong>
+              <div>{seoChecks.map((check) => <span className={check.ok ? 'seo-check-good' : 'seo-check-pending'} key={check.label}>{check.ok ? '✓' : '○'} {check.label}</span>)}</div>
+              <small>Guidance only; these checks do not guarantee search rankings.</small>
+            </div>
+          </section>
+          <div className="article-save-footer">
+            <span>Author: मराठी उद्योजक · {dateLabel}</span>
+            <button type="button" className="cms-secondary" disabled={saveState === 'saving'} onClick={() => submit(undefined)}>Save draft</button>
+            {canPublish && <button type="button" className="cms-primary" disabled={saveState === 'saving'} onClick={(event) => submit(event, true)}>Publish / Schedule</button>}
+          </div>
+        </div>
+
+        <aside className="article-builder-preview">
+          <div className="article-preview-toolbar">
+            <strong>{previewVersion === 'draft' ? 'EDITOR PREVIEW — DRAFT' : 'PUBLIC VERSION'}</strong>
+            <div>
+              <button type="button" className={previewVersion === 'draft' ? 'active' : ''} onClick={() => setPreviewVersion('draft')}>Editor Preview</button>
+              <button type="button" className={previewVersion === 'published' ? 'active' : ''} disabled={!selected.publishedArticle} onClick={() => setPreviewVersion('published')}>Public Version</button>
+              {['desktop', 'tablet', 'mobile', 'full'].map((mode) => <button type="button" key={mode} className={previewMode === mode ? 'active' : ''} onClick={() => {
+                setPreviewMode(mode)
+                if (mode === 'full') setMobileTab('preview')
+              }}>{mode === 'full' ? 'Full width' : mode[0].toUpperCase() + mode.slice(1)}</button>)}
+              <button type="button" onClick={() => previewFrameRef.current?.contentWindow?.location.reload()}>Refresh preview</button>
+            </div>
+          </div>
+          <div className="article-preview-frame">
+            <iframe
+              ref={previewFrameRef}
+              className="article-preview-iframe"
+              src="/article-preview"
+              title="Live article preview"
+              onLoad={sendPreviewUpdate}
+            />
+          </div>
+        </aside>
+      </div>
+    </section>
+  }
+
+  const statusChange = async (article, action) => {
+    if (action === 'archive' && !window.confirm(`Archive "${article.title}"? It can be restored later.`)) return
+    if (action === 'duplicate') return open(article, true)
+    await changeStatus(article, action)
+  }
   return <div className="cms-panel">
-    <div className="cms-editor-head"><h2>Articles</h2><button className="cms-primary" type="button" onClick={() => open(null)}>Create article</button></div>
+    <div className="cms-editor-head"><div><h2>Articles</h2><p className="cms-muted">Draft, schedule, preview and publish site articles.</p></div><button className="cms-primary" type="button" onClick={() => open(null)}>Create article</button></div>
     {error && <div className="cms-error" role="alert">{error}</div>}
-    <label className="cms-search">Search articles<input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder="Title or slug" /></label>
-    <div className="cms-table-wrap"><table className="cms-table cms-article-table"><thead><tr><th>Article</th><th>Category</th><th>Published Date</th><th>Views</th><th>Status</th><th>Actions</th></tr></thead><tbody>{entries.map((article) => <tr key={article._id}><td><div className="cms-article-title"><img src={article.featuredImage || article.image || logoUrl} alt="" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = logoUrl }} /><strong>{article.title}</strong></div></td><td>{article.category || 'General'}</td><td>{article.publicationDate ? new Date(article.publicationDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Unavailable'}</td><td>{Number(article.totalViews || 0).toLocaleString('en-US')}</td><td><span className={`cms-status cms-status-${article.archivedAt ? 'archived' : article.isPublished ? 'published' : 'draft'}`}>{article.archivedAt ? 'Archived' : article.scheduledAt ? 'Scheduled' : article.isPublished ? 'Published' : 'Draft'}</span></td><td><button className="cms-link" type="button" onClick={() => open(article)}>Edit</button>{canPublish && !article.archivedAt && !article.isPublished && <button className="cms-link" type="button" onClick={() => changeStatus(article, 'publish')}>Publish</button>}{canArchive && !article.archivedAt ? <button className="cms-link cms-link-danger" type="button" onClick={() => { if (window.confirm('Archive this article?')) changeStatus(article, 'archive') }}>Archive</button> : canArchive && <button className="cms-link" type="button" onClick={() => changeStatus(article, 'restore')}>Restore</button>}</td></tr>)}</tbody></table></div>
-    {!entries.length && <div className="cms-empty">No articles found.</div>}
+    {statistics && <div className="article-admin-statistics">
+      <article><strong>{statistics.totalArticles}</strong><span>Total</span></article>
+      <article><strong>{statistics.publishedArticles}</strong><span>Published</span></article>
+      <article><strong>{statistics.draftArticles}</strong><span>Drafts</span></article>
+      <article><strong>{statistics.scheduledArticles}</strong><span>Scheduled</span></article>
+      <article><strong>{Number(statistics.totalViews || 0).toLocaleString('en-IN')}</strong><span>Total views</span></article>
+    </div>}
+    <div className="article-list-filters">
+      <label>Search articles<input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder="Title or slug" /></label>
+      <label>Category<select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1) }}><option value="">All categories</option>{categories.map((category) => <option key={category._id} value={category.name}>{category.name}</option>)}</select></label>
+      <label>Status<select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1) }}><option value="">All statuses</option><option value="published">Published</option><option value="draft">Draft</option><option value="scheduled">Scheduled</option><option value="archived">Archived</option></select></label>
+      <label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="newest">Recently updated</option><option value="oldest">Oldest</option><option value="title">Title</option></select></label>
+    </div>
+    {selectedIds.length > 0 && <div className="article-bulk-actions"><span>{selectedIds.length} selected</span><button type="button" className="cms-secondary" disabled={!canPublish} onClick={() => bulkAction('publish')}>Bulk publish</button><button type="button" className="cms-secondary" disabled={!canPublish} onClick={() => bulkAction('unpublish')}>Bulk unpublish</button><button type="button" className="cms-link cms-link-danger" disabled={!canArchive} onClick={() => bulkAction('archive')}>Bulk archive</button></div>}
+    <div className="cms-table-wrap"><table className="cms-table cms-article-table"><thead><tr><th><input aria-label="Select all articles on this page" type="checkbox" checked={entries.length > 0 && entries.every((item) => selectedIds.includes(item._id))} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...new Set([...current, ...entries.map((item) => item._id)])] : current.filter((id) => !entries.some((item) => item._id === id)))} /></th><th>Article</th><th>Category</th><th>Author</th><th>Updated</th><th>Views</th><th>Status</th><th>Actions</th></tr></thead><tbody>{entries.map((article) => (
+      <tr key={article._id}>
+        <td><input aria-label={`Select ${article.title}`} type="checkbox" checked={selectedIds.includes(article._id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, article._id] : current.filter((id) => id !== article._id))} /></td>
+        <td><div className="cms-article-title"><img src={article.featuredImage || article.image || logoUrl} alt={article.imageAlt || ''} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = logoUrl }} /><strong>{article.title}</strong></div></td>
+        <td>{article.category || 'General'}</td><td>मराठी उद्योजक</td>
+        <td>{article.updatedAt ? new Date(article.updatedAt).toLocaleDateString('mr-IN') : '—'}</td>
+        <td>{Number(article.totalViews || 0).toLocaleString('en-IN')}</td>
+        <td><span className={`cms-status cms-status-${article.archivedAt ? 'archived' : article.draft?.status === 'scheduled' || article.scheduledAt && new Date(article.scheduledAt) > new Date() ? 'scheduled' : article.isPublished ? 'published' : 'draft'}`}>{article.archivedAt ? 'Archived' : article.draft?.status === 'scheduled' || article.scheduledAt && new Date(article.scheduledAt) > new Date() ? 'Scheduled' : article.isPublished ? article.draft?.status === 'draft' ? 'Published · Draft saved' : 'Published' : 'Draft'}</span></td>
+        <td className="article-row-actions">
+          <button className="cms-link" type="button" onClick={() => open(article)}>Edit</button>
+          <button className="cms-link" type="button" onClick={() => window.open(`/articles/${encodeURIComponent(article.slug)}`, '_blank', 'noopener,noreferrer')}>Preview</button>
+          {canPublish && !article.isPublished && !article.archivedAt && <button className="cms-link" type="button" onClick={() => statusChange(article, 'publish')}>Publish</button>}
+          {canPublish && article.isPublished && <button className="cms-link" type="button" onClick={() => statusChange(article, 'unpublish')}>Unpublish</button>}
+          <button className="cms-link" type="button" onClick={() => statusChange(article, 'duplicate')}>Duplicate</button>
+          {canArchive && !article.archivedAt && <button className="cms-link cms-link-danger" type="button" onClick={() => statusChange(article, 'archive')}>Archive</button>}
+          {canArchive && article.archivedAt && <button className="cms-link" type="button" onClick={() => statusChange(article, 'restore')}>Restore</button>}
+        </td>
+      </tr>
+    ))}</tbody></table></div>
+    {!entries.length && <div className="cms-empty">No articles match these filters.</div>}
     {pagination.pages > 1 && <div className="cms-pagination"><span>{pagination.total.toLocaleString('en-IN')} articles · Page {pagination.page} of {pagination.pages}</span><button className="cms-secondary" type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Previous</button><button className="cms-secondary" type="button" disabled={page >= pagination.pages} onClick={() => setPage((current) => current + 1)}>Next</button></div>}
   </div>
 }
@@ -3757,7 +4809,7 @@ function AiContentAdmin({ token, role, articles, categories, setArticles, setMed
         <label>Short description<textarea rows="2" maxLength={1000} value={draft.excerpt || ''} onChange={(event) => setDraft({ ...draft, excerpt: event.target.value })} /></label>
         <label className="cms-span">SEO meta title<input value={draft.seoTitle || ''} onChange={(event) => setDraft({ ...draft, seoTitle: event.target.value })} /></label>
         <label className="cms-span">SEO meta description<textarea rows="2" value={draft.seoDescription || ''} onChange={(event) => setDraft({ ...draft, seoDescription: event.target.value })} /></label>
-        <label className="cms-span">Article content<RichTextEditor token={token} value={draft.content || ''} onChange={(content) => setDraft({ ...draft, content })} /></label>
+        <label className="cms-span">Article content<RichTextEditor token={token} value={draft.content || ''} onChange={(content) => setDraft({ ...draft, content })} onError={(message) => setError(message)} /></label>
         <label className="cms-span">Featured image URL<input value={draft.featuredImage || draft.image || ''} onChange={(event) => setDraft({ ...draft, image: event.target.value, featuredImage: event.target.value })} /></label>
       </div>
       <div className="cms-ai-image-actions">
@@ -4200,7 +5252,7 @@ function AdminDashboard() {
   const [media, setMedia] = useCmsCollection('/api/cms/media', token, 'media', active === 'media')
   const [revisions, setRevisions] = useCmsCollection('/api/cms/revisions', token, 'revisions', active === 'revisions')
   const [stories, setStories] = useCmsCollection('/api/stories/admin', token, 'stories', active === 'stories')
-  const [categories, setCategories] = useCmsCollection('/api/cms/categories', token, 'categories', active === 'categories' || active === 'ai-assistant')
+  const [categories, setCategories] = useCmsCollection('/api/cms/categories', token, 'categories', active === 'categories' || active === 'ai-assistant' || active === 'articles' || active === 'create-article')
   const [users, setUsers] = useCmsCollection('/api/admin/users?limit=100', token, 'users', active === 'users')
   const [auditLogs, setAuditLogs] = useCmsCollection('/api/admin/audit?limit=100', token, 'logs', active === 'audit')
   const [books, setBooks] = useCmsCollection('/api/store/admin/books?limit=100', token, 'books', active === 'store')
@@ -4310,8 +5362,8 @@ function AdminDashboard() {
       {active === 'storage' && <StorageAdmin token={token} />}
       {active === 'global' && <GlobalContentAdmin content={content} setContent={setContent} saveJson={saveJson} />}
       {active === 'pages' && <PageAdmin pages={pages} setPages={setPages} saveJson={saveJson} />}
-      {active === 'articles' && <ArticleAdmin articles={articles} setArticles={setArticles} token={token} role={user.role} />}
-      {active === 'create-article' && <ArticleAdmin articles={articles} setArticles={setArticles} token={token} role={user.role} initialCreate />}
+      {active === 'articles' && <ArticleAdmin articles={articles} setArticles={setArticles} token={token} role={user.role} categories={categories} />}
+      {active === 'create-article' && <ArticleAdmin articles={articles} setArticles={setArticles} token={token} role={user.role} categories={categories} initialCreate />}
       {active === 'ai-assistant' && <AiContentAdmin token={token} role={user.role} articles={articles} categories={categories} setArticles={setArticles} setMedia={setMedia} />}
       {active === 'homepage' && <><BusinessEssentialsAdmin sections={sections} setSections={setSections} saveJson={saveJson} /><HomepageAdmin sections={sections} setSections={setSections} articles={articles} saveJson={saveJson} /></>}
       {active === 'categories' && <CategoryAdmin categories={categories} setCategories={setCategories} saveJson={saveJson} />}
@@ -4401,6 +5453,7 @@ function AppContent() {
   const location = useLocation()
   const settings = useWebsiteSettings()
   const isAdminRoute = location.pathname === '/admin' || location.pathname.startsWith('/admin/')
+  const isArticlePreviewRoute = location.pathname === '/article-preview'
   const isHomeRoute = location.pathname === '/'
   const isCategoryArchiveRoute = /^\/category\/[^/]+\/?$/.test(location.pathname) || /^\/business-loans\/?$/.test(location.pathname)
   const isInnerPage = !isHomeRoute && !isAdminRoute
@@ -4410,9 +5463,14 @@ function AppContent() {
     if (settings.design?.backgroundColor) document.documentElement.style.setProperty('--page-bg', settings.design.backgroundColor)
   }, [settings])
   return (
-    <div className={`${isHomeRoute ? 'home-page-shell' : ''}${isCategoryArchiveRoute ? ' category-page-shell' : ''}${isInnerPage ? ' inner-page-shell' : ''}`.trim() || undefined}>
-      <GoogleAnalytics />
-      <WebsiteAnalytics />
+    <div
+      className={`${isHomeRoute ? 'home-page-shell' : ''}${isCategoryArchiveRoute ? ' category-page-shell' : ''}${isInnerPage ? ' inner-page-shell' : ''}`.trim() || undefined}
+      onClick={isArticlePreviewRoute ? (event) => {
+        if (event.target instanceof Element && event.target.closest('a')) event.preventDefault()
+      } : undefined}
+    >
+      {!isArticlePreviewRoute && <GoogleAnalytics />}
+      {!isArticlePreviewRoute && <WebsiteAnalytics />}
       <SeoHead />
       {!isAdminRoute && <Header />}
       <main>
@@ -4436,6 +5494,7 @@ function AppContent() {
           <Route path="/articles" element={<Articles />} />
           <Route path="/all-posts" element={<Articles />} />
           <Route path="/category/:slug" element={<CategoryArchive />} />
+          <Route path="/article-preview" element={<ArticlePreviewPage />} />
           <Route path="/articles/:id" element={<ArticleDetails />} />
           <Route path="/directory" element={<BusinessDirectory />} />
           <Route path="/directory/:id" element={<BusinessDirectoryDetails />} />

@@ -41,10 +41,16 @@ router.post('/:slug/comments', commentSubmissionLimit, [
   body('company').optional({ checkFalsy: true }).isString().isLength({ max: 200 })
 ], controller.addArticleComment);
 router.get('/slug/:slug', controller.getArticleBySlug);
+router.get('/:id/revisions', auth, requirePermission('articles:write'), controller.getArticleRevisions);
+router.post('/drafts', auth, requirePermission('articles:write'), controller.createArticleDraft);
+router.put('/:id/draft', auth, requirePermission('articles:write'), controller.saveArticleDraft);
+router.post('/:id/publish-draft', auth, requirePermission('articles:publish'), controller.publishArticleDraft);
+router.post('/:id/revisions/:revisionId/restore-draft', auth, requirePermission('articles:write'), requirePermission('revisions:restore'), controller.restoreArticleRevisionAsDraft);
 router.get('/:slug', controller.getArticleBySlug);
 router.post('/', auth, requirePermission('articles:write'), upload.single('image'), upload.validateImages, controller.createArticle);
 router.put('/:id', auth, requirePermission('articles:write'), upload.single('image'), upload.validateImages, controller.updateArticle);
 router.patch('/:id/publish', auth, requirePermission('articles:publish'), controller.publishArticle);
+router.patch('/:id/unpublish', auth, requirePermission('articles:publish'), controller.unpublishArticle);
 router.patch('/:id/archive', auth, requirePermission('articles:archive'), controller.deleteArticle);
 router.patch('/:id/restore', auth, requirePermission('articles:archive'), controller.restoreArticle);
 router.delete('/:id', auth, requirePermission('articles:archive'), controller.deleteArticle);

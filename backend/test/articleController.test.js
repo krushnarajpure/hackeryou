@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const Article = require('../models/Article');
 const ArticleAnalytics = require('../models/ArticleAnalytics');
 const ArticleVisitor = require('../models/ArticleVisitor');
-const { addArticleComment, getArticles, getArticleSuggestions, getPopularArticles, getRelatedArticles, trackArticleView } = require('../controllers/articleController');
+const { addArticleComment, getArticles, getArticleSuggestions, getPopularArticles, getRelatedArticles, trackArticleView, unpublishArticle } = require('../controllers/articleController');
 
 function query(records) {
   return {
@@ -85,6 +85,54 @@ test('related articles prefer the current article specific category membership',
     ]
   });
   assert.equal(response.payload.articles[0].slug, 'another-farming-article');
+});
+
+test('unpublishing an article preserves its publication date and records the change', async () => {
+  const Revision = require('../models/Revision');
+  const AuditLog = require('../models/AuditLog');
+  const originalFindById = Article.findById;
+  const originalFindByIdAndUpdate = Article.findByIdAndUpdate;
+  const originalAnalyticsFind = ArticleAnalytics.find;
+  const originalVisitorAggregate = ArticleVisitor.aggregate;
+  const originalRevisionCreate = Revision.create;
+  const originalAuditCreate = AuditLog.create;
+  const publicationDate = new Date('2025-02-01T10:00:00.000Z');
+  let revision;
+  let audit;
+  const document = (isPublished, scheduledAt) => ({
+    _id: 'article-id',
+    title: 'Article title',
+    isPublished,
+    scheduledAt,
+    publicationDate,
+    toObject() {
+      return { _id: this._id, title: this.title, isPublished: this.isPublished, scheduledAt: this.scheduledAt, publicationDate: this.publicationDate };
+    }
+  });
+  Article.findById = async () => document(true, new Date('2025-03-01T10:00:00.000Z'));
+  Article.findByIdAndUpdate = async (_id, update) => document(update.$set.isPublished, update.$set.scheduledAt);
+  ArticleAnalytics.find = () => ({ select() { return this; }, lean: async () => [] });
+  ArticleVisitor.aggregate = async () => [];
+  Revision.create = async (entry) => { revision = entry; };
+  AuditLog.create = async (entry) => { audit = entry; };
+  const response = { json(payload) { this.payload = payload; } };
+
+  try {
+    await unpublishArticle({ params: { id: 'article-id' }, user: { _id: 'admin-id' } }, response);
+  } finally {
+    Article.findById = originalFindById;
+    Article.findByIdAndUpdate = originalFindByIdAndUpdate;
+    ArticleAnalytics.find = originalAnalyticsFind;
+    ArticleVisitor.aggregate = originalVisitorAggregate;
+    Revision.create = originalRevisionCreate;
+    AuditLog.create = originalAuditCreate;
+  }
+
+  assert.equal(response.payload.article.isPublished, false);
+  assert.equal(response.payload.article.scheduledAt, null);
+  assert.equal(response.payload.article.publicationDate.toISOString(), publicationDate.toISOString());
+  assert.equal(revision.action, 'unpublish');
+  assert.equal(audit.action, 'article.unpublish');
 });
 
 test('article suggestions match a literal title prefix and include published articles only', async () => {

@@ -10,6 +10,8 @@ const Revision = require('../models/Revision');
 const Media = require('../models/Media');
 const Page = require('../models/Page');
 const Article = require('../models/Article');
+const ArticleDraft = require('../models/ArticleDraft');
+const ArticleAnalytics = require('../models/ArticleAnalytics');
 const { withArticleAnalytics } = require('../utils/articleAnalytics');
 const HomepageSection = require('../models/HomepageSection');
 const NavigationMenu = require('../models/NavigationMenu');
@@ -56,22 +58,70 @@ router.get('/articles', ...protect('articles:read'), async (req, res) => {
   const page = Math.max(Number(req.query.page) || 1, 1);
   const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
   const filter = {};
-  if (req.query.status === 'published') filter.isPublished = true;
-  if (req.query.status === 'draft') filter.isPublished = false;
+  const now = new Date();
+  if (req.query.status === 'published') {
+    filter.isPublished = true;
+    filter.archivedAt = null;
+  } else if (req.query.status === 'scheduled') {
+    filter.archivedAt = null;
+    const scheduledDraftIds = await ArticleDraft.find({ status: 'scheduled', scheduledAt: { $gt: now } }).distinct('articleId');
+    filter.$or = [
+      { isPublished: false, scheduledAt: { $gt: now } },
+      { _id: { $in: scheduledDraftIds } }
+    ];
+  } else if (req.query.status === 'archived') {
+    filter.archivedAt = { $ne: null };
+  } else if (req.query.status === 'draft') {
+    filter.archivedAt = null;
+    const pendingDraftIds = await ArticleDraft.find({ status: 'draft' }).distinct('articleId');
+    filter.$or = [
+      { isPublished: false, $or: [{ scheduledAt: null }, { scheduledAt: { $lte: now } }] },
+      { _id: { $in: pendingDraftIds } }
+    ];
+  }
   if (req.query.category) filter.category = String(req.query.category).slice(0, 100);
   if (req.query.search) {
     const search = String(req.query.search).trim().slice(0, 100);
-    if (search) filter.$or = [
+    if (search) filter.$and = [{ $or: [
       { title: new RegExp(escapeRegex(search), 'i') },
       { slug: new RegExp(escapeRegex(search), 'i') }
-    ];
+    ] }];
   }
+  const sortBy = req.query.sort === 'oldest' ? { createdAt: 1 } : req.query.sort === 'title' ? { title: 1 } : { updatedAt: -1 };
   const [articles, total] = await Promise.all([
-    Article.find(filter).populate('author', 'name').sort({ publicationDate: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit),
+    Article.find(filter).populate('author', 'name').sort(sortBy).skip((page - 1) * limit).limit(limit),
     Article.countDocuments(filter)
   ]);
-  const hydrated = await withArticleAnalytics(articles);
-  res.json({ articles: hydrated, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+  const [hydrated, savedDrafts] = await Promise.all([
+    withArticleAnalytics(articles),
+    articles.length
+      ? ArticleDraft.find({ articleId: { $in: articles.map((article) => article._id) } }).populate('savedBy', 'name').lean()
+      : []
+  ]);
+  const draftsByArticleId = new Map(savedDrafts.map((draft) => [String(draft.articleId), draft]));
+  const articlesWithDrafts = hydrated.map((article) => ({
+    ...article,
+    draft: draftsByArticleId.get(String(article._id)) || null
+  }));
+  const [totalArticles, publishedArticles, scheduledArticles, archivedArticles, viewTotals] = await Promise.all([
+    Article.countDocuments({ archivedAt: null }),
+    Article.countDocuments({ isPublished: true, archivedAt: null }),
+    Article.countDocuments({ isPublished: false, scheduledAt: { $gt: now }, archivedAt: null }),
+    Article.countDocuments({ archivedAt: { $ne: null } }),
+    ArticleAnalytics.aggregate([{ $group: { _id: null, totalViews: { $sum: '$totalViews' } } }])
+  ]);
+  res.json({
+    articles: articlesWithDrafts,
+    pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    statistics: {
+      totalArticles,
+      publishedArticles,
+      draftArticles: Math.max(totalArticles - publishedArticles - scheduledArticles, 0),
+      scheduledArticles,
+      archivedArticles,
+      totalViews: viewTotals[0]?.totalViews || 0
+    }
+  });
 });
 
 router.get('/settings', ...protect('settings:read'), async (_req, res) => {
@@ -259,6 +309,8 @@ router.delete('/media/:id', ...protect('media:write'), async (req, res) => {
   if (!media) return res.status(404).json({ message: 'Media not found' });
   const isReferenced = await Promise.all([
     Article.exists({ $or: [{ image: media.url }, { featuredImage: media.url }, { ogImage: media.url }, { images: media.url }] }),
+    Article.exists({ content: { $regex: new RegExp(escapeRegex(media.url)) } }),
+    ArticleDraft.exists({ 'data.content': { $regex: new RegExp(escapeRegex(media.url)) } }),
     Page.exists({ featuredImage: media.url }),
     Category.exists({ image: media.url })
   ]);

@@ -14,6 +14,7 @@ export default function ArticleDetailLayout({
   socialLinks,
   articleSlug,
   onCommentCountChange,
+  isPreview = false,
 }) {
   const articleDetail = variant === 'article'
   const [commentState, setCommentState] = useState({ status: 'idle', message: '' })
@@ -92,7 +93,7 @@ export default function ArticleDetailLayout({
                 ))}</div>
               </section>
             )}
-            {articleDetail && (
+            {articleDetail && !isPreview && (
               <section className="reference-comment-form">
                 <h2>Leave a Reply</h2>
                 {commentState.status === 'success' && <p className="comment-success" role="status">{commentState.message}</p>}

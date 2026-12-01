@@ -1,4 +1,6 @@
 const Article = require('../models/Article');
+const ArticleDraft = require('../models/ArticleDraft');
+const Revision = require('../models/Revision');
 const ArticleAnalytics = require('../models/ArticleAnalytics');
 const ArticleVisitor = require('../models/ArticleVisitor');
 const mongoose = require('mongoose');
@@ -24,22 +26,99 @@ const withoutPrivateComments = (article) => {
 };
 
 const editableArticleFields = [
-  'title', 'slug', 'subtitle', 'content', 'excerpt', 'category', 'additionalCategories', 'authorName', 'sourceUrl', 'image',
+  'title', 'slug', 'subtitle', 'content', 'excerpt', 'category', 'subcategory', 'additionalCategories', 'authorName', 'sourceUrl', 'image',
   'featuredImage', 'images', 'seoTitle', 'seoDescription', 'sourceUrl', 'canonicalUrl',
-  'ogImage', 'tags', 'keywords', 'publicationDate', 'isPublished', 'scheduledAt'
+  'imageAlt', 'imageCaption', 'focusKeyword', 'secondaryKeywords', 'ogImage', 'ogTitle', 'ogDescription',
+  'robotsIndex', 'robotsFollow', 'tags', 'keywords', 'publicationDate', 'isPublished', 'scheduledAt'
 ];
+const articleSnapshotFields = [...new Set([...editableArticleFields, 'readingTime'])];
+
+const articleSnapshot = (article) => {
+  const source = article?.toObject ? article.toObject() : article || {};
+  return Object.fromEntries(articleSnapshotFields
+    .filter((field) => source[field] !== undefined)
+    .map((field) => [field, source[field]]));
+};
+
+const saveDraftVersion = async ({ article, data, userId, status = 'draft', action = 'draft-save', oldValue = null, scheduledAt = null, expectedVersion = 0 }) => {
+  let savedDraft;
+  try {
+    savedDraft = await ArticleDraft.findOneAndUpdate(
+      { articleId: article._id, version: expectedVersion },
+      {
+        $set: {
+          data: articleSnapshot(data),
+          status,
+          scheduledAt,
+          savedBy: userId,
+          savedAt: new Date(),
+          publishedAt: status === 'published' ? new Date() : null,
+          version: expectedVersion + 1
+        }
+      },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: false }
+    );
+  } catch (error) {
+    if (error.code === 11000) {
+      throw Object.assign(new Error('This draft has changed elsewhere. Reload the article before saving again.'), { statusCode: 409 });
+    }
+    throw error;
+  }
+  if (!savedDraft) throw Object.assign(new Error('This draft has changed elsewhere. Reload the article before saving again.'), { statusCode: 409 });
+  const revisionVersion = await Revision.countDocuments({ entityType: 'article', entityId: article._id }) + 1;
+  await Revision.create({
+    entityType: 'article',
+    entityId: article._id,
+    action,
+    summary: `Article "${data.title}" ${status === 'published' ? 'published' : status === 'scheduled' ? 'scheduled' : action === 'revision-restore' ? 'restored as a draft' : 'draft saved'}`,
+    versionNumber: revisionVersion,
+    status,
+    oldValue,
+    newValue: articleSnapshot(data),
+    editor: userId
+  });
+  return savedDraft;
+};
+
+const mergeDraftInput = (base, input) => {
+  const data = { ...articleSnapshot(base), ...input };
+  if (typeof data.title === 'string') data.title = data.title.trim();
+  if (!data.title || !data.content?.trim()) {
+    throw Object.assign(new Error('Article title and content are required'), { statusCode: 400 });
+  }
+  data.slug = slugify(data.slug || data.title);
+  if (!data.slug) throw Object.assign(new Error('Article URL slug is required'), { statusCode: 400 });
+  data.authorName = 'मराठी उद्योजक';
+  return data;
+};
+
+const validateDraftSlug = async (data, article) => {
+  if (article?.isPublished && data.slug !== article.slug) {
+    throw Object.assign(new Error('Published article slugs cannot be changed until redirect support is configured'), { statusCode: 409 });
+  }
+  if (await Article.exists({ slug: data.slug, ...(article ? { _id: { $ne: article._id } } : {}) })) {
+    throw Object.assign(new Error('An article with this URL slug already exists'), { statusCode: 409 });
+  }
+};
 
 const articleInput = (body) => {
   const input = {};
   editableArticleFields.forEach((field) => {
     if (body[field] !== undefined) input[field] = body[field];
   });
+  if (typeof input.content === 'string') {
+    const wordCount = input.content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+    input.readingTime = Math.max(1, Math.ceil(wordCount / 200));
+  }
   if (typeof input.isPublished === 'string') input.isPublished = input.isPublished === 'true';
   for (const field of ['scheduledAt', 'publicationDate']) {
     if (input[field] === '') input[field] = null;
   }
-  for (const field of ['tags', 'keywords', 'images', 'additionalCategories']) {
+  for (const field of ['tags', 'keywords', 'images', 'additionalCategories', 'secondaryKeywords']) {
     if (typeof input[field] === 'string') input[field] = input[field].split(',').map((item) => item.trim()).filter(Boolean);
+  }
+  for (const field of ['robotsIndex', 'robotsFollow']) {
+    if (typeof input[field] === 'string') input[field] = input[field] === 'true';
   }
   input.authorName = 'मराठी उद्योजक';
   return input;
@@ -83,8 +162,14 @@ exports.createArticle = async (req, res) => {
     input.scheduledAt = null;
     input.publicationDate = null;
   }
+  if (!input.title?.trim() || !input.content?.trim()) {
+    throw Object.assign(new Error('Article title and content are required'), { statusCode: 400 });
+  }
   const image = req.file ? `/uploads/${req.file.filename}` : input.image;
   input.slug = slugify(input.slug || input.title) || `article-${new mongoose.Types.ObjectId()}`;
+  if (await Article.exists({ slug: input.slug })) {
+    throw Object.assign(new Error('An article with this URL slug already exists'), { statusCode: 409 });
+  }
   if (image) {
     input.image = image;
     input.featuredImage = input.featuredImage || image;
@@ -103,6 +188,15 @@ exports.updateArticle = async (req, res) => {
   if (!oldArticle) throw Object.assign(new Error('Article not found'), { statusCode: 404 });
   const input = articleInput(parseArticleBody(req.body));
   if (input.slug !== undefined) input.slug = slugify(input.slug);
+  if (input.title !== undefined && !input.title.trim()) {
+    throw Object.assign(new Error('Article title is required'), { statusCode: 400 });
+  }
+  if (input.content !== undefined && !input.content.trim()) {
+    throw Object.assign(new Error('Article content is required'), { statusCode: 400 });
+  }
+  if (input.slug && await Article.exists({ slug: input.slug, _id: { $ne: oldArticle._id } })) {
+    throw Object.assign(new Error('An article with this URL slug already exists'), { statusCode: 409 });
+  }
   if (!hasPermission(req.user.role, 'articles:publish')) {
     const requestedScheduledAt = input.scheduledAt ? new Date(input.scheduledAt).getTime() : null;
     const currentScheduledAt = oldArticle.scheduledAt ? new Date(oldArticle.scheduledAt).getTime() : null;
@@ -130,6 +224,211 @@ exports.updateArticle = async (req, res) => {
   await Revision.create({ entityType: 'article', entityId: article._id, action: 'update', summary: `Article "${article.title}" updated`, oldValue: oldArticle, newValue: article.toObject(), editor: req.user._id });
   await writeAuditLog(req, 'article.update', 'article', article._id, `Article "${article.title}" updated`);
   res.json({ article: (await withArticleAnalytics([article]))[0] });
+};
+
+exports.createArticleDraft = async (req, res) => {
+  const input = articleInput(parseArticleBody(req.body));
+  const data = mergeDraftInput({}, input);
+  await validateDraftSlug(data);
+  data.isPublished = false;
+  data.scheduledAt = data.scheduledAt ? new Date(data.scheduledAt) : null;
+  if (data.scheduledAt && Number.isNaN(data.scheduledAt.getTime())) {
+    throw Object.assign(new Error('Publication date is invalid'), { statusCode: 400 });
+  }
+  if (req.file) {
+    data.image = `/uploads/${req.file.filename}`;
+    data.featuredImage = data.featuredImage || data.image;
+    data.ogImage = data.ogImage || data.image;
+  }
+  const article = await Article.create({
+    ...data,
+    author: req.user._id,
+    isPublished: false,
+    publicationDate: null,
+    scheduledAt: null
+  });
+  const savedDraft = await saveDraftVersion({
+    article,
+    data,
+    userId: req.user._id,
+    oldValue: null,
+    action: 'draft-create',
+    expectedVersion: 0
+  });
+  await writeAuditLog(req, 'article.draft_create', 'article', article._id, `Draft article "${article.title}" created`);
+  res.status(201).json({
+    article: (await withArticleAnalytics([article]))[0],
+    draft: savedDraft
+  });
+};
+
+exports.saveArticleDraft = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw Object.assign(new Error('Article not found'), { statusCode: 404 });
+  const article = await Article.findById(req.params.id);
+  if (!article) throw Object.assign(new Error('Article not found'), { statusCode: 404 });
+  const existingDraft = await ArticleDraft.findOne({ articleId: article._id });
+  const expectedVersion = req.body?.expectedVersion;
+  if (expectedVersion !== undefined && (!Number.isInteger(Number(expectedVersion)) || Number(expectedVersion) < 0)) {
+    throw Object.assign(new Error('Draft version is invalid'), { statusCode: 400 });
+  }
+  if (existingDraft?.status === 'publishing') {
+    throw Object.assign(new Error('This article is being published. Try saving again shortly.'), { statusCode: 409 });
+  }
+  if (expectedVersion !== undefined && Number(expectedVersion) !== (existingDraft?.version || 0)) {
+    throw Object.assign(new Error('This draft has changed elsewhere. Reload the article before saving again.'), { statusCode: 409 });
+  }
+  const input = articleInput(parseArticleBody(req.body));
+  const data = mergeDraftInput(existingDraft?.data || article, input);
+  await validateDraftSlug(data, article);
+  data.isPublished = Boolean(article.isPublished);
+  data.scheduledAt = data.scheduledAt ? new Date(data.scheduledAt) : null;
+  if (data.scheduledAt && Number.isNaN(data.scheduledAt.getTime())) {
+    throw Object.assign(new Error('Publication date is invalid'), { statusCode: 400 });
+  }
+  const savedDraft = await saveDraftVersion({
+    article,
+    data,
+    userId: req.user._id,
+    oldValue: existingDraft?.data || articleSnapshot(article),
+    expectedVersion: existingDraft?.version || 0
+  });
+  await writeAuditLog(req, 'article.draft_save', 'article', article._id, `Draft for "${data.title}" saved`);
+  res.json({ article: (await withArticleAnalytics([article]))[0], draft: savedDraft });
+};
+
+exports.publishArticleDraft = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw Object.assign(new Error('Article not found'), { statusCode: 404 });
+  const article = await Article.findById(req.params.id);
+  if (!article) throw Object.assign(new Error('Article not found'), { statusCode: 404 });
+  if (article.archivedAt) throw Object.assign(new Error('Restore this archived article before publishing'), { statusCode: 409 });
+  const draft = await ArticleDraft.findOne({ articleId: article._id });
+  if (!draft || !['draft', 'scheduled'].includes(draft.status)) {
+    throw Object.assign(new Error('Save a draft before publishing'), { statusCode: 409 });
+  }
+  const expectedVersion = req.body?.expectedVersion;
+  if (expectedVersion !== undefined && (!Number.isInteger(Number(expectedVersion)) || Number(expectedVersion) < 0)) {
+    throw Object.assign(new Error('Draft version is invalid'), { statusCode: 400 });
+  }
+  if (expectedVersion !== undefined && Number(expectedVersion) !== draft.version) {
+    throw Object.assign(new Error('This draft has changed elsewhere. Reload the article before publishing.'), { statusCode: 409 });
+  }
+  const data = articleSnapshot(draft.data);
+  await validateDraftSlug(data, article);
+  const requestedSchedule = data.scheduledAt ? new Date(data.scheduledAt) : null;
+  if (requestedSchedule && Number.isNaN(requestedSchedule.getTime())) {
+    throw Object.assign(new Error('Publication date is invalid'), { statusCode: 400 });
+  }
+  if (requestedSchedule && requestedSchedule > new Date()) {
+    const savedDraft = await saveDraftVersion({
+      article,
+      data,
+      userId: req.user._id,
+      status: 'scheduled',
+      scheduledAt: requestedSchedule,
+      oldValue: draft.data,
+      action: 'schedule',
+      expectedVersion: draft.version
+    });
+    await writeAuditLog(req, 'article.draft_schedule', 'article', article._id, `Article "${data.title}" scheduled for publication`);
+    res.json({
+      message: 'Article scheduled for publishing',
+      scheduled: true,
+      article: (await withArticleAnalytics([article]))[0],
+      draft: savedDraft
+    });
+    return;
+  }
+  const claimedDraft = await ArticleDraft.findOneAndUpdate(
+    { _id: draft._id, version: draft.version, status: { $in: ['draft', 'scheduled'] } },
+    { $set: { status: 'publishing', scheduledAt: null } },
+    { new: true }
+  );
+  if (!claimedDraft) throw Object.assign(new Error('This draft has changed elsewhere. Reload before publishing.'), { statusCode: 409 });
+  data.isPublished = true;
+  data.scheduledAt = null;
+  data.publicationDate = new Date();
+  let publishedArticle;
+  let savedDraft;
+  try {
+    publishedArticle = await Article.findByIdAndUpdate(
+      article._id,
+      { $set: { ...data, archivedAt: null } },
+      { new: true, runValidators: true }
+    );
+    if (!publishedArticle) throw Object.assign(new Error('Article not found'), { statusCode: 404 });
+    savedDraft = await saveDraftVersion({
+      article: publishedArticle,
+      data,
+      userId: req.user._id,
+      status: 'published',
+      oldValue: claimedDraft.data,
+      action: 'publish',
+      expectedVersion: claimedDraft.version
+    });
+  } catch (error) {
+    await ArticleDraft.updateOne(
+      { _id: claimedDraft._id, status: 'publishing' },
+      { $set: { status: draft.status } }
+    );
+    throw error;
+  }
+  await writeAuditLog(req, 'article.publish', 'article', article._id, `Article "${data.title}" published`);
+  res.json({ message: 'Article published', article: (await withArticleAnalytics([publishedArticle]))[0], draft: savedDraft });
+};
+
+exports.getArticleRevisions = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw Object.assign(new Error('Article not found'), { statusCode: 404 });
+  const article = await Article.findById(req.params.id).select('_id');
+  if (!article) throw Object.assign(new Error('Article not found'), { statusCode: 404 });
+  const page = Math.max(Number(req.query.page) || 1, 1);
+  const limit = Math.min(Number(req.query.limit) || 50, 100);
+  const filter = { entityType: 'article', entityId: article._id };
+  const [revisions, total] = await Promise.all([
+    Revision.find(filter)
+      .populate('editor', 'name')
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Revision.countDocuments(filter)
+  ]);
+  revisions.forEach((revision, index) => {
+    if (!revision.versionNumber) revision.versionNumber = Math.max(total - ((page - 1) * limit) - index, 1);
+  });
+  res.json({ revisions, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
+};
+
+exports.restoreArticleRevisionAsDraft = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.revisionId)) {
+    throw Object.assign(new Error('Article revision not found'), { statusCode: 404 });
+  }
+  const article = await Article.findById(req.params.id);
+  if (!article) throw Object.assign(new Error('Article not found'), { statusCode: 404 });
+  const revision = await Revision.findOne({
+    _id: req.params.revisionId,
+    entityType: 'article',
+    entityId: article._id
+  }).lean();
+  if (!revision) throw Object.assign(new Error('Article revision not found'), { statusCode: 404 });
+  const restored = articleSnapshot(revision.newValue);
+  if (!restored.title || !restored.content) {
+    throw Object.assign(new Error('This revision cannot be restored as an article draft'), { statusCode: 409 });
+  }
+  restored.isPublished = Boolean(article.isPublished);
+  restored.scheduledAt = null;
+  restored.publicationDate = article.publicationDate || null;
+  await validateDraftSlug(restored, article);
+  const existingDraft = await ArticleDraft.findOne({ articleId: article._id });
+  const savedDraft = await saveDraftVersion({
+    article,
+    data: restored,
+    userId: req.user._id,
+    oldValue: existingDraft?.data || articleSnapshot(article),
+    action: 'revision-restore',
+    expectedVersion: existingDraft?.version || 0
+  });
+  await writeAuditLog(req, 'article.revision_restore', 'article', article._id, `Revision ${revision.versionNumber || revision._id} restored as a draft`);
+  res.json({ message: 'Revision restored as a draft', article: (await withArticleAnalytics([article]))[0], draft: savedDraft });
 };
 
 exports.deleteArticle = async (req, res) => {
@@ -160,6 +459,24 @@ exports.publishArticle = async (req, res) => {
     editor: req.user._id
   });
   await writeAuditLog(req, 'article.publish', 'article', article._id, `Article "${article.title}" published`);
+  res.json({ article: (await withArticleAnalytics([article]))[0] });
+};
+
+exports.unpublishArticle = async (req, res) => {
+  const before = await Article.findById(req.params.id);
+  if (!before) throw Object.assign(new Error('Article not found'), { statusCode: 404 });
+  const article = await Article.findByIdAndUpdate(req.params.id, { $set: { isPublished: false, scheduledAt: null } }, { new: true, runValidators: true });
+  if (!article) throw Object.assign(new Error('Article not found'), { statusCode: 404 });
+  await require('../models/Revision').create({
+    entityType: 'article',
+    entityId: article._id,
+    action: 'unpublish',
+    summary: `Article "${article.title}" unpublished`,
+    oldValue: before.toObject(),
+    newValue: article.toObject(),
+    editor: req.user._id
+  });
+  await writeAuditLog(req, 'article.unpublish', 'article', article._id, `Article "${article.title}" unpublished`);
   res.json({ article: (await withArticleAnalytics([article]))[0] });
 };
 

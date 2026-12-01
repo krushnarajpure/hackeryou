@@ -3,6 +3,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 const Article = require('../models/Article');
+const ArticleDraft = require('../models/ArticleDraft');
 const Revision = require('../models/Revision');
 const AuditLog = require('../models/AuditLog');
 const { createArticle, updateArticle } = require('../controllers/articleController');
@@ -115,6 +116,7 @@ test('scheduled publishing only updates still-due, unarchived drafts and records
   const originals = {
     find: Article.find,
     findOneAndUpdate: Article.findOneAndUpdate,
+    draftFind: ArticleDraft.find,
     revisionCreate: Revision.create,
     auditCreate: AuditLog.create
   };
@@ -139,6 +141,7 @@ test('scheduled publishing only updates still-due, unarchived drafts and records
     updateValues = update;
     return updatedArticle;
   };
+  ArticleDraft.find = () => ({ limit: async () => [] });
   Revision.create = async () => { revisionCount += 1; };
   AuditLog.create = async () => { auditCount += 1; };
   try {
@@ -157,6 +160,7 @@ test('scheduled publishing only updates still-due, unarchived drafts and records
   } finally {
     Article.find = originals.find;
     Article.findOneAndUpdate = originals.findOneAndUpdate;
+    ArticleDraft.find = originals.draftFind;
     Revision.create = originals.revisionCreate;
     AuditLog.create = originals.auditCreate;
   }

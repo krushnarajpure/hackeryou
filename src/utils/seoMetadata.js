@@ -33,6 +33,10 @@ export function applySeoMetadata({
   imageAlt,
   type = 'website',
   noindex = false,
+  robotsIndex = true,
+  robotsFollow,
+  ogTitle,
+  ogDescription,
   keywords,
   breadcrumbName,
 }) {
@@ -41,21 +45,28 @@ export function applySeoMetadata({
   const plainDescription = typeof description === 'string'
     ? description.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
     : ''
+  const socialTitle = ogTitle || title
+  const socialDescription = ogDescription
+    ? ogDescription.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+    : plainDescription
+  const shouldFollow = robotsFollow ?? !noindex
 
   if (title) document.title = title
   ensureMeta('name', 'description', plainDescription)
-  ensureMeta('name', 'robots', noindex ? 'noindex,nofollow' : 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:large')
+  ensureMeta('name', 'robots', noindex || !robotsIndex
+    ? `noindex,${shouldFollow ? 'follow' : 'nofollow'}`
+    : `${shouldFollow ? 'index,follow' : 'index,nofollow'},max-image-preview:large,max-snippet:-1,max-video-preview:large`)
   ensureMeta('property', 'og:locale', 'mr_IN')
   ensureMeta('property', 'og:type', type)
   ensureMeta('property', 'og:site_name', SITE_NAME)
-  ensureMeta('property', 'og:title', title)
-  ensureMeta('property', 'og:description', plainDescription)
+  ensureMeta('property', 'og:title', socialTitle)
+  ensureMeta('property', 'og:description', socialDescription)
   ensureMeta('property', 'og:url', canonicalUrl)
   ensureMeta('property', 'og:image', socialImage)
   ensureMeta('property', 'og:image:alt', imageAlt || title)
   ensureMeta('name', 'twitter:card', 'summary_large_image')
-  ensureMeta('name', 'twitter:title', title)
-  ensureMeta('name', 'twitter:description', plainDescription)
+  ensureMeta('name', 'twitter:title', socialTitle)
+  ensureMeta('name', 'twitter:description', socialDescription)
   ensureMeta('name', 'twitter:image', socialImage)
   ensureMeta('name', 'twitter:image:alt', imageAlt || title)
   ensureMeta('name', 'twitter:site', '@MUdyojak')
