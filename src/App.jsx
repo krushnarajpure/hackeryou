@@ -579,17 +579,25 @@ function normalizeNavigationItems(items, fallback) {
   const followItem = fallback.find((item) => item.label === 'Follow')
   const safeItems = items
     .filter((item) => item?.label && item?.to && !isSocialUrl(item.to) && !isSocialLabel(item.label))
-    .map((item) => ({
-      ...item,
-      children: Array.isArray(item.children)
+    .map((item) => {
+      const fallbackItem = fallback.find((candidate) => candidate.to === item.to)
+      const children = Array.isArray(item.children)
         ? item.children.filter((child) => !isSocialUrl(child.to) && !isSocialLabel(child.label))
         : []
-    }))
-    .map((item) => {
-      if (item.label !== 'शेती उद्योग') return item
-      const children = Array.isArray(item.children) ? item.children : []
-      if (children.some((child) => child.to === '/category/successful-farmers')) return item
-      return { ...item, children: [...children, { label: 'यशस्वी शेतकरी', to: '/category/successful-farmers' }] }
+      const fallbackChildren = fallbackItem?.children || []
+      const label = /\?{2,}/.test(item.label) && fallbackItem ? fallbackItem.label : item.label
+      const normalizedChildren = children.map((child) => {
+        const fallbackChild = fallbackChildren.find((candidate) => candidate.to === child.to)
+        return /\?{2,}/.test(child.label) && fallbackChild ? { ...child, label: fallbackChild.label } : child
+      })
+      const normalizedItem = {
+        ...item,
+        label,
+        children: normalizedChildren
+      }
+      if (label !== 'शेती उद्योग') return normalizedItem
+      if (normalizedChildren.some((child) => child.to === '/category/successful-farmers')) return normalizedItem
+      return { ...normalizedItem, children: [...normalizedChildren, { label: 'यशस्वी शेतकरी', to: '/category/successful-farmers' }] }
     })
   return [...safeItems.sort((a, b) => (a.order || 0) - (b.order || 0)), followItem]
 }
