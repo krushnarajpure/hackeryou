@@ -69,6 +69,10 @@ const categoryMetadata = {
     title: 'शेती उद्योग आणि Maharashtra व्यवसाय संधी | Express Udyojak',
     description: 'शेती उद्योग, कमी गुंतवणुकीत व्यवसाय आणि महाराष्ट्रातील कृषी व ग्रामीण उद्योग कल्पना मराठीत जाणून घ्या.'
   },
+  'successful-farmers': {
+    title: 'यशस्वी शेतकरी | EXPRESS उद्योजक',
+    description: 'महाराष्ट्रातील यशस्वी शेतकऱ्यांच्या प्रेरणादायी यशोगाथा, गाव-जिल्हा आणि शेती प्रकार यांचे लेख वाचा.'
+  },
   'personality-development': {
     title: 'स्वतःची डेव्हलपमेंट आणि उद्योजक वाढ | Express Udyojak',
     description: 'व्यवसाय आणि व्यक्तिमत्त्व विकासासाठी व्यक्तिमत्त्व डेव्हलपमेंट, leadership आणि Entrepreneur skills यांची मराठी मार्गदर्शन.'

@@ -540,7 +540,9 @@ function useLiveNavigation() {
       { label: 'ब्लॉगिंग', to: '/category/blogging' }
     ] },
     { label: 'शेअर मार्केट', to: '/category/share-market' },
-    { label: 'शेती उद्योग', to: '/category/farming-business' },
+    { label: 'शेती उद्योग', to: '/category/farming-business', children: [
+      { label: 'यशस्वी शेतकरी', to: '/category/successful-farmers' }
+    ] },
     { label: 'स्टार्टअप Story', to: '/category/startup-story' },
     { label: 'Follow', to: '/contact', children: followLinks },
     { label: 'Search', to: '/search', children: [] }
@@ -583,6 +585,12 @@ function normalizeNavigationItems(items, fallback) {
         ? item.children.filter((child) => !isSocialUrl(child.to) && !isSocialLabel(child.label))
         : []
     }))
+    .map((item) => {
+      if (item.label !== 'शेती उद्योग') return item
+      const children = Array.isArray(item.children) ? item.children : []
+      if (children.some((child) => child.to === '/category/successful-farmers')) return item
+      return { ...item, children: [...children, { label: 'यशस्वी शेतकरी', to: '/category/successful-farmers' }] }
+    })
   return [...safeItems.sort((a, b) => (a.order || 0) - (b.order || 0)), followItem]
 }
 
@@ -1536,6 +1544,8 @@ function CategoryArchive({ categoryName = '' } = {}) {
         ? 'तंत्रज्ञान'
         : slug === 'farming-business'
           ? 'शेती उद्योग'
+          : slug === 'successful-farmers'
+            ? 'यशस्वी शेतकरी'
           : (state.category || slug)
   const categorySubtitle = categoryName
     ? 'CMEGP, business loans आणि उद्योजकांसाठी आर्थिक मार्गदर्शन'
@@ -1548,6 +1558,7 @@ function CategoryArchive({ categoryName = '' } = {}) {
       'sarkari-yojana': { title: 'सरकारी योजना महाराष्ट्र उद्योजकांसाठी', description: 'Government Schemes for Entrepreneurs आणि महाराष्ट्रातील सरकारी योजना, पात्रता आणि अर्ज माहिती या category मध्ये वाचा.' },
       technology: { title: 'तंत्रज्ञान आणि उद्योग व्यवसाय माहिती', description: 'महाराष्ट्रातील तंत्रज्ञान, नवीन उद्योग व्यवसाय आणि digital Business Opportunities यांचे मराठी लेख वाचा.' },
       'farming-business': { title: 'शेती उद्योग आणि महाराष्ट्र व्यवसाय संधी', description: 'शेती उद्योग, कमी गुंतवणुकीत ग्रामीण व्यवसाय आणि Maharashtra Business Opportunities याबद्दल माहिती वाचा.' },
+      'successful-farmers': { title: 'यशस्वी शेतकरी', fullTitle: 'यशस्वी शेतकरी | EXPRESS उद्योजक', description: 'महाराष्ट्रातील यशस्वी शेतकऱ्यांच्या प्रेरणादायी यशोगाथा, गाव-जिल्हा, शेतीचा प्रकार आणि प्रकाशित लेख वाचा.' },
       'personality-development': { title: 'स्वतःचा विकास आणि उद्योजक Skill', description: 'व्यवसायासाठी personality development, leadership आणि व्यक्तिमत्त्व विकासाचे मराठी लेख वाचा.' }
     }
     const fallbackTitle = `${categoryTitle} लेख आणि व्यवसाय मार्गदर्शन`
@@ -1557,7 +1568,7 @@ function CategoryArchive({ categoryName = '' } = {}) {
       title: fallbackTitle,
       description: fallbackDescription
     }
-    const title = `${metadata.title} | Express Udyojak`
+    const title = metadata.fullTitle || `${metadata.title} | Express Udyojak`
     const canonicalPath = categoryName || slug === 'business-loans'
       ? '/business-loans'
       : `/category/${encodeURIComponent(String(slug).replace(/\/+$/, ''))}`
