@@ -53,8 +53,8 @@
       "destination": "/api/seo-render?path=/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online"
     },
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "source": "/:path*",
+      "destination": "/api/seo-render?path=/:path*"
     }
   ],
   "functions": {

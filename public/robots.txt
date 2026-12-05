@@ -1,4 +1,16 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /auth
+Disallow: /login
+Disallow: /api/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /add-idea
+Disallow: /add-story
+Disallow: /add-business
+Disallow: /promotions
+Disallow: /search
+Disallow: /article-preview
 
 Sitemap: https://expressudyojak.vercel.app/sitemap.xml

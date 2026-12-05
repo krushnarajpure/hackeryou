@@ -21,6 +21,41 @@ const routeDefinitions = [
   { pattern: /^\/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online\/?$/, collection: 'page', slug: 'marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online', endpoint: (slug) => `/api/pages/${encodeURIComponent(slug)}` },
 ]
 
+const staticRouteMetadata = [
+  { pattern: /^\/$/, title: 'Express Udyojak | मराठी व्यवसाय कल्पना व सरकारी योजना', description: 'महाराष्ट्रातील उद्योजकांसाठी नवीन व्यवसाय कल्पना, कमी गुंतवणुकीचे उद्योग, सरकारी योजना आणि मशीनरी व फ्रँचायझी माहिती मराठीत वाचा.' },
+  { pattern: /^\/business-ideas\/?$/, title: 'नवीन व्यवसाय कल्पना आणि कमी गुंतवणुकीचे उद्योग | Express Udyojak', description: 'Maharashtra मधील नवीन Small Business Ideas, कमी गुंतवणुकीचे Business Ideas आणि उद्योग सुरू करण्याची माहिती मराठीत मिळवा.' },
+  { pattern: /^\/guidance\/?$/, title: 'व्यवसाय मार्गदर्शन | Express Udyojak', description: 'महाराष्ट्रातील उद्योजकांसाठी व्यवसाय सुरू करण्याचे मार्गदर्शन, नियोजन आणि उपयुक्त माहिती मराठीत वाचा.' },
+  { pattern: /^\/schemes\/?$/, title: 'सरकारी योजना महाराष्ट्र उद्योजकांसाठी | Express Udyojak', description: 'Entrepreneurs आणि small businesses साठी सरकारी योजना, पात्रता आणि अर्ज प्रक्रिया याबद्दल मराठी माहिती वाचा.' },
+  { pattern: /^\/business-loans\/?$/, title: 'व्यवसाय कर्ज आणि व्यवसायासाठी आर्थिक मदत | Express Udyojak', description: 'व्यवसाय कर्ज, लघउद्योजक वित्तपुरवठा आणि उपलब्ध योजना याबद्दल मराठी मार्गदर्शन वाचा.' },
+  { pattern: /^\/articles\/?$/, title: 'सर्व नवीन पोस्ट आणि उद्योजकता लेख | Express Udyojak', description: 'नवीन व्यवसाय कल्पना, उद्योग व्यवसाय माहिती, सरकारी योजना आणि Maharashtra business opportunities याबद्दल सर्व लेख वाचा.' },
+  { pattern: /^\/all-posts\/?$/, title: 'सर्व मराठी उद्योजक लेख | Express Udyojak', description: 'व्यवसाय कल्पना, सरकारी योजना, मशीनरी, तंत्रज्ञान आणि उद्योजकता याबद्दल सर्व मराठी लेख एका ठिकाणी.' },
+  { pattern: /^\/directory\/?$/, title: 'महाराष्ट्र व्यवसाय डिरेक्टरी | Express Udyojak', description: 'महाराष्ट्रातील व्यवसाय आणि उद्योजक माहिती एकाच ठिकाणी शोधा.' },
+  { pattern: /^\/stories\/?$/, title: 'Marathi उद्योजक यशोगाथा | Express Udyojak', description: 'Marathi entrepreneurs आणि small business success stories प्रेरणादायी मराठी स्वरूपात वाचा.' },
+  { pattern: /^\/books\/?$/, title: 'व्यवसाय पुस्तके आणि मार्गदर्शिका | Express Udyojak', description: 'व्यवसाय, उद्योजकता आणि Maharashtra entrepreneurship विषयक पुस्तके व मार्गदर्शिका.' },
+  { pattern: /^\/about-us\/?$|^\/about\/?$/, title: 'आमच्याबद्दल | Express Udyojak', description: 'Express Udyojak चे उद्दिष्ट, मराठी उद्योजकांसाठी आमची माहितीसेवा आणि मूल्यमापन जाणून घ्या.' },
+  { pattern: /^\/contact-us\/?$|^\/contact\/?$/, title: 'संपर्क करा | Express Udyojak', description: 'Express Udyojak टीमाशी व्यवसाय मार्गदर्शन किंवा website संबंधी प्रश्नांसाठी संपर्क साधा.' },
+  { pattern: /^\/faq\/?$/, title: 'वारंवार विचारले जाणारे प्रश्न | Express Udyojak', description: 'Express Udyojak वेबसाइट, व्यवसाय लेख आणि माहिती सेवेबद्दल FAQ वाचा.' },
+  { pattern: /^\/privacy-policy(?:-2)?\/?$/, title: 'Privacy Policy | Express Udyojak', description: 'Express Udyojak वेबसाइटच्या privacy policy आणि data handling बाबतची माहिती.' },
+  { pattern: /^\/terms-and-conditions\/?$/, title: 'Terms आणि Conditions | Express Udyojak', description: 'Express Udyojak वेबसाइट वापरण्याच्या अटी व शर्ती वाचा.' },
+  { pattern: /^\/dmca-notice\/?$/, title: 'कॉपीराइट सूचना (DMCA) | Express Udyojak', description: 'एक्सप्रेस उद्योजकवरील कॉपीराइटविषयक सूचना आणि सामग्रीबाबत तक्रार पाठवण्याची प्रक्रिया वाचा.' },
+  { pattern: /^\/affiliate-disclosure-marathi-udyojak\/?$/, title: 'Affiliate Disclosure | Express Udyojak', description: 'Affiliate links, संभाव्य मोबदला आणि एक्सप्रेस उद्योजकचे पारदर्शकता धोरण जाणून घ्या.' },
+  { pattern: /^\/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online\/?$/, title: 'समुदाय माहिती | Express Udyojak', description: 'एक्सप्रेस उद्योजकच्या समुदाय आणि संपर्कविषयक माहिती वाचा.' },
+  { pattern: /^\/category\/[^/]+\/?$|^\/business-loans\/?$|^\/business-licenses\/?$|^\/business-setup\/?$|^\/government-schemes\/?$|^\/machinery-equipment\/?$|^\/franchise-opportunities\/?$/, title: 'व्यवसाय आणि उद्योग लेख | Express Udyojak', description: 'महाराष्ट्रातील उद्योजकांसाठी संबंधित व्यवसाय कल्पना, सरकारी योजना, तंत्रज्ञान आणि उद्योगविषयक लेख वाचा.' },
+]
+
+const privateRoutePatterns = [
+  /^\/admin(?:\/|$)/,
+  /^\/auth(?:\/|$)/,
+  /^\/cart(?:\/|$)/,
+  /^\/checkout(?:\/|$)/,
+  /^\/add-idea(?:\/|$)/,
+  /^\/add-story(?:\/|$)/,
+  /^\/add-business(?:\/|$)/,
+  /^\/promotions(?:\/|$)/,
+  /^\/search(?:\/|$)/,
+  /^\/article-preview(?:\/|$)/,
+]
+
 async function getShell() {
   if (!cachedShell) cachedShell = await readFile(SHELL_PATH, 'utf8')
   return cachedShell
@@ -120,6 +155,11 @@ function metadataFor(collection, record, pathname) {
     ? `${fallbackTitle} | ${record.category}`
     : fallbackTitle
   const title = normalizeTitle(titleValue || defaultSeoTitle, fallbackTitle)
+  const ogTitle = plainText(
+    collection === 'article' ? record.ogTitle
+      : collection === 'idea' ? record.seo?.title
+        : record.ogTitle
+  ) || title
   let descriptionParts
 
   if (collection === 'article') {
@@ -139,6 +179,12 @@ function metadataFor(collection, record, pathname) {
   }
 
   const description = descriptionFrom(descriptionParts)
+  const ogDescription = plainText(
+    collection === 'article' ? record.ogDescription
+      : collection === 'idea' ? record.seo?.description
+        : record.ogDescription
+  ) || description
+  const imageAlt = plainText(collection === 'article' ? record.imageAlt : collection === 'idea' ? record.title : record.title || record.name || record.businessName) || fallbackTitle
   const canonicalPath = canonicalPathFromRecord(
     collection === 'article' || collection === 'page' ? record.canonicalUrl : '',
     pathname
@@ -168,7 +214,7 @@ function metadataFor(collection, record, pathname) {
       ...(image ? { image: [image] } : {}),
       ...(timestamp(record.publicationDate) ? { datePublished: timestamp(record.publicationDate) } : {}),
       ...(timestamp(record.updatedAt || record.publicationDate) ? { dateModified: timestamp(record.updatedAt || record.publicationDate) } : {}),
-      author: { '@type': 'Person', name: record.author?.name || record.authorName || 'मराठी उद्योजक' },
+      author: { '@type': 'Person', name: record.authorName || 'मराठी उद्योजक' },
       publisher: { '@type': 'Organization', name: SITE_NAME, url: `${SITE_URL}/` },
       inLanguage: 'mr',
       mainEntityOfPage: canonicalUrl,
@@ -184,7 +230,21 @@ function metadataFor(collection, record, pathname) {
       ...(image ? { primaryImageOfPage: { '@type': 'ImageObject', url: image } } : {}),
     }
 
-  return { title, description, canonicalUrl, image, type: isArticle ? 'article' : 'website', schema, breadcrumbItems }
+  const robotsIndex = collection === 'article' ? record.robotsIndex !== false : true
+  const robotsFollow = collection === 'article' ? record.robotsFollow !== false : true
+  return {
+    title,
+    ogTitle,
+    ogDescription,
+    description,
+    canonicalUrl,
+    image,
+    imageAlt,
+    type: isArticle ? 'article' : 'website',
+    schema,
+    breadcrumbItems,
+    robots: `${robotsIndex ? 'index' : 'noindex'},${robotsFollow ? 'follow' : 'nofollow'},max-image-preview:large,max-snippet:-1,max-video-preview:-1`,
+  }
 }
 
 function replaceHeadMetadata(html, metadata, robots = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1') {
@@ -203,16 +263,18 @@ function replaceHeadMetadata(html, metadata, robots = 'index,follow,max-image-pr
     '<meta property="og:locale" content="mr_IN">',
     `<meta property="og:type" content="${metadata.type}">`,
     `<meta property="og:site_name" content="${SITE_NAME}">`,
-    `<meta property="og:title" content="${escapeHtml(metadata.title)}">`,
-    `<meta property="og:description" content="${escapeHtml(metadata.description)}">`,
+    `<meta property="og:title" content="${escapeHtml(metadata.ogTitle || metadata.title)}">`,
+    `<meta property="og:description" content="${escapeHtml(metadata.ogDescription || metadata.description)}">`,
     `<meta property="og:url" content="${escapeHtml(metadata.canonicalUrl)}">`,
     `<meta name="twitter:card" content="${metadata.image ? 'summary_large_image' : 'summary'}">`,
-    `<meta name="twitter:title" content="${escapeHtml(metadata.title)}">`,
-    `<meta name="twitter:description" content="${escapeHtml(metadata.description)}">`,
+    `<meta name="twitter:title" content="${escapeHtml(metadata.ogTitle || metadata.title)}">`,
+    `<meta name="twitter:description" content="${escapeHtml(metadata.ogDescription || metadata.description)}">`,
   ]
   if (metadata.image) {
     tags.push(`<meta property="og:image" content="${escapeHtml(metadata.image)}">`)
+    tags.push(`<meta property="og:image:alt" content="${escapeHtml(metadata.imageAlt || metadata.title)}">`)
     tags.push(`<meta name="twitter:image" content="${escapeHtml(metadata.image)}">`)
+    tags.push(`<meta name="twitter:image:alt" content="${escapeHtml(metadata.imageAlt || metadata.title)}">`)
   }
   tags.push(
     `<script type="application/ld+json" data-server-seo="entity">${escapeJsonForHtml(metadata.schema)}</script>`,
@@ -246,7 +308,55 @@ export default async function handler(req, res) {
   const rawPath = Array.isArray(req.query?.path) ? req.query.path[0] : req.query?.path
   const pathname = typeof rawPath === 'string' && rawPath.startsWith('/') ? rawPath : `/${rawPath || ''}`
   const route = routeDefinitions.find((definition) => definition.pattern.test(pathname))
-  if (!route || !['GET', 'HEAD'].includes(req.method || 'GET')) {
+  if (!['GET', 'HEAD'].includes(req.method || 'GET')) {
+    sendHtml(res, 404, replaceHeadMetadata(shell, {
+      title: `${SITE_NAME} | Page not found`,
+      description: 'हा पृष्ठ उपलब्ध नाही.',
+      canonicalUrl: `${SITE_URL}${pathname}`,
+      type: 'website',
+      image: '',
+      schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Page not found', inLanguage: 'mr' },
+      breadcrumbItems: [],
+    }, 'noindex,nofollow'), { 'Cache-Control': 'no-store' }, req.method)
+    return
+  }
+  if (!route) {
+    const staticRoute = staticRouteMetadata.find((definition) => definition.pattern.test(pathname))
+    const isPrivate = privateRoutePatterns.some((pattern) => pattern.test(pathname))
+    if (staticRoute) {
+      const canonicalPath = pathname.replace(/\/+$/, '') || '/'
+      const metadata = {
+        title: staticRoute.title,
+        description: staticRoute.description,
+        canonicalUrl: `${SITE_URL}${canonicalPath}`,
+        type: 'website',
+        image: `${SITE_URL}/favicon.svg`,
+        imageAlt: 'Express Udyojak',
+        schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: staticRoute.title, description: staticRoute.description, url: `${SITE_URL}${canonicalPath}`, inLanguage: 'mr' },
+        breadcrumbItems: canonicalPath === '/'
+          ? []
+          : [
+            { '@type': 'ListItem', position: 1, name: 'मुख्यपृष्ठ', item: `${SITE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: staticRoute.title.replace(` | ${SITE_NAME}`, ''), item: `${SITE_URL}${canonicalPath}` },
+          ],
+      }
+      sendHtml(res, 200, replaceHeadMetadata(shell, metadata), { 'Cache-Control': CACHE_CONTROL }, req.method)
+      return
+    }
+    if (isPrivate) {
+      const canonicalPath = pathname.replace(/\/+$/, '') || '/'
+      const metadata = {
+        title: `${SITE_NAME} | Private page`,
+        description: 'This private page is not intended for search indexing.',
+        canonicalUrl: `${SITE_URL}${canonicalPath}`,
+        type: 'website',
+        image: '',
+        schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Private page', inLanguage: 'mr' },
+        breadcrumbItems: [],
+      }
+      sendHtml(res, 200, replaceHeadMetadata(shell, metadata, 'noindex,nofollow'), { 'Cache-Control': 'no-store' }, req.method)
+      return
+    }
     sendHtml(res, 404, replaceHeadMetadata(shell, {
       title: `${SITE_NAME} | Page not found`,
       description: 'हा पृष्ठ उपलब्ध नाही.',
@@ -305,5 +415,5 @@ export default async function handler(req, res) {
   }
 
   const metadata = metadataFor(route.collection, record, fallbackPath)
-  sendHtml(res, 200, replaceHeadMetadata(shell, metadata), { 'Cache-Control': CACHE_CONTROL }, req.method)
+  sendHtml(res, 200, replaceHeadMetadata(shell, metadata, metadata.robots), { 'Cache-Control': CACHE_CONTROL }, req.method)
 }

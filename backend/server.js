@@ -65,6 +65,8 @@ Disallow: /add-idea
 Disallow: /add-story
 Disallow: /add-business
 Disallow: /promotions
+Disallow: /search
+Disallow: /article-preview
 
 Sitemap: ${publicSiteUrl}/sitemap.xml
 `);
@@ -101,12 +103,12 @@ app.get('/sitemap.xml', async (_req, res, next) => {
     };
 
     const [articles, categories, ideas, schemes, stories, pages, books, businesses] = await Promise.all([
-      Article.find({ isPublished: true }).select('slug updatedAt canonicalUrl').sort({ updatedAt: -1 }),
+      Article.find({ isPublished: true, archivedAt: null }).select('slug updatedAt canonicalUrl').sort({ updatedAt: -1 }),
       Category.find({ isActive: true }).select('slug updatedAt'),
       BusinessIdea.find({ isPublished: true }).select('slug updatedAt'),
       Scheme.find({ isActive: true }).select('slug updatedAt'),
       Story.find({ isPublished: true }).select('slug updatedAt'),
-      Page.find({ isPublished: true }).select('slug updatedAt canonicalUrl'),
+      Page.find({ isPublished: true, status: { $ne: 'archived' } }).select('slug updatedAt canonicalUrl'),
       Book.find({ status: 'published' }).select('slug updatedAt'),
       Business.find({ approvalStatus: 'approved' }).select('slug updatedAt')
     ]);
@@ -132,7 +134,9 @@ app.get('/sitemap.xml', async (_req, res, next) => {
       '/terms-and-conditions',
       '/dmca-notice',
       '/affiliate-disclosure-marathi-udyojak',
-      '/books'
+      '/books',
+      '/privacy-policy-2',
+      '/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online'
     ];
     const entries = staticPaths.map((pathname) => ({ loc: `${publicSiteUrl}${pathname}`, lastmod: null }));
     articles.forEach((article) => article.slug && entries.push({
@@ -143,10 +147,18 @@ app.get('/sitemap.xml', async (_req, res, next) => {
     ideas.forEach((idea) => idea.slug && entries.push({ loc: `${publicSiteUrl}/business-ideas/${idea.slug}`, lastmod: isoDate(idea.updatedAt) }));
     schemes.forEach((scheme) => scheme.slug && entries.push({ loc: `${publicSiteUrl}/schemes/${scheme.slug}`, lastmod: isoDate(scheme.updatedAt) }));
     stories.forEach((story) => story.slug && entries.push({ loc: `${publicSiteUrl}/stories/${story.slug}`, lastmod: isoDate(story.updatedAt) }));
-    pages.forEach((page) => page.slug && entries.push({
-      loc: `${publicSiteUrl}${canonicalPath(page.canonicalUrl, `/page/${encodeURIComponent(page.slug)}`)}`,
-      lastmod: isoDate(page.updatedAt)
-    }));
+    pages.forEach((page) => {
+      if (!page.slug) return;
+      const specialPaths = {
+        'privacy-policy-2': '/privacy-policy-2',
+        'marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online': '/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online'
+      };
+      const fallbackPath = specialPaths[page.slug] || `/page/${encodeURIComponent(page.slug)}`;
+      entries.push({
+        loc: `${publicSiteUrl}${canonicalPath(page.canonicalUrl, fallbackPath)}`,
+        lastmod: isoDate(page.updatedAt)
+      });
+    });
     books.forEach((book) => book.slug && entries.push({ loc: `${publicSiteUrl}/books/${book.slug}`, lastmod: isoDate(book.updatedAt) }));
     businesses.forEach((business) => business.slug && entries.push({ loc: `${publicSiteUrl}/directory/${business.slug}`, lastmod: isoDate(business.updatedAt) }));
 
@@ -155,6 +167,7 @@ app.get('/sitemap.xml', async (_req, res, next) => {
       const lastmod = entry.lastmod ? `<lastmod>${entry.lastmod}</lastmod>` : '';
       return `<url><loc>${escapeXml(entry.loc)}</loc>${lastmod}</url>`;
     }).join('');
+    res.set('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
   } catch (error) {
     next(error);
