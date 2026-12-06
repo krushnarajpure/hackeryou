@@ -9,8 +9,7 @@ import NewsTicker from './components/NewsTicker'
 import { ArticleHeader } from './components/ArticleHeader'
 import ArticleAuthor, { PUBLIC_AUTHOR_NAME } from './components/ArticleAuthor'
 import ArticleDetailLayout from './components/ArticleDetailLayout'
-import WaterCamperBusinessArticle from './components/WaterCamperBusinessArticle'
-import { WATER_CAMPER_ARTICLE } from './data/waterCamperArticle'
+import StartupStoryCamperArticle from './components/StartupStoryCamperArticle'
 import SeoHead, { SITE_URL } from './components/SeoHead'
 import { normalizeWebsiteSettings, useSetWebsiteSettings, useWebsiteSettings } from './context/websiteSettings'
 import { WebsiteSettingsProvider } from './context/WebsiteSettingsContext'
@@ -27,6 +26,7 @@ import {
   TISSUE_PAPER_ARTICLE_SLUG
 } from './utils/tissuePaperVideos'
 import { uploadArticleImage } from './utils/uploadArticleImage'
+import { WATER_CAMPER_ARTICLE } from './data/waterCamperArticle'
 import './App.css'
 
 const GoogleAnalytics = lazy(() => import('./components/GoogleAnalytics'))
@@ -1325,10 +1325,6 @@ function SuccessStories() {
       </section>
       <section className="stories-page">
         <div className="container">
-          <div className="water-camper-story-promo">
-            <div><span>उत्पादन व्यवसाय मार्गदर्शक · Startup Story</span><strong>२० लिटर वॉटर कॅम्पर व्यवसायाचा DPR आणि editable खर्च कॅल्क्युलेटर</strong></div>
-            <Link to={WATER_CAMPER_ARTICLE.path}>मार्गदर्शक वाचा <ArrowRight size={15} /></Link>
-          </div>
           <div className="stories-toolbar"><h2>प्रेरणादायी कथा</h2><Link to="/add-story">+ तुमची Success Story पाठवा</Link></div>
           {storyState.status === 'loading' && <div className="data-loading" role="status">Success Stories लोड होत आहेत…</div>}
           {storyState.status === 'error' && <div className="data-notice" role="alert">{storyState.error}</div>}
@@ -1551,8 +1547,6 @@ function CategoryArchive({ categoryName = '' } = {}) {
     ? 'व्यवसाय कर्ज | Business Loans'
     : slug === 'business-loans'
       ? 'व्यवसाय कर्ज | Business Loans'
-      : slug === 'startup-story'
-        ? 'स्टार्टअप Story'
     : slug === 'entrepreneurship'
     ? 'उद्योजकता'
     : slug === 'sarkari-yojana'
@@ -1566,11 +1560,7 @@ function CategoryArchive({ categoryName = '' } = {}) {
           : (state.category || slug)
   const categorySubtitle = categoryName
     ? 'CMEGP, business loans आणि उद्योजकांसाठी आर्थिक मार्गदर्शन'
-    : slug === 'startup-story'
-      ? 'नवीन उत्पादन व्यवसाय, गुंतवणूक आणि उद्योजकतेचे मराठी मार्गदर्शन'
-      : slug.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')
-  const showWaterCamperArticle = slug === 'startup-story'
-    && !state.articles.some((article) => article.slug === WATER_CAMPER_ARTICLE.slug)
+    : slug.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')
   useEffect(() => {
     if (typeof categoryTitle !== 'string') return
     const categoryNames = {
@@ -1579,7 +1569,6 @@ function CategoryArchive({ categoryName = '' } = {}) {
       'sarkari-yojana': { title: 'सरकारी योजना महाराष्ट्र उद्योजकांसाठी', description: 'Government Schemes for Entrepreneurs आणि महाराष्ट्रातील सरकारी योजना, पात्रता आणि अर्ज माहिती या category मध्ये वाचा.' },
       technology: { title: 'तंत्रज्ञान आणि उद्योग व्यवसाय माहिती', description: 'महाराष्ट्रातील तंत्रज्ञान, नवीन उद्योग व्यवसाय आणि digital Business Opportunities यांचे मराठी लेख वाचा.' },
       'farming-business': { title: 'शेती उद्योग आणि महाराष्ट्र व्यवसाय संधी', description: 'शेती उद्योग, कमी गुंतवणुकीत ग्रामीण व्यवसाय आणि Maharashtra Business Opportunities याबद्दल माहिती वाचा.' },
-      'startup-story': { title: 'स्टार्टअप Story आणि उत्पादन व्यवसाय मार्गदर्शन', description: 'उद्योजकांसाठी उत्पादन व्यवसाय, गुंतवणूक नियोजन आणि मराठी Startup Story मार्गदर्शक वाचा.' },
       'successful-farmers': { title: 'यशस्वी शेतकरी', fullTitle: 'यशस्वी शेतकरी | EXPRESS उद्योजक', description: 'महाराष्ट्रातील यशस्वी शेतकऱ्यांच्या प्रेरणादायी यशोगाथा, गाव-जिल्हा, शेतीचा प्रकार आणि प्रकाशित लेख वाचा.' },
       'personality-development': { title: 'स्वतःचा विकास आणि उद्योजक Skill', description: 'व्यवसायासाठी personality development, leadership आणि व्यक्तिमत्त्व विकासाचे मराठी लेख वाचा.' }
     }
@@ -1624,30 +1613,27 @@ function CategoryArchive({ categoryName = '' } = {}) {
               <h1>{categoryTitle}</h1>
               <p>{categorySubtitle}</p>
             </header>
-            {showWaterCamperArticle && (
-              <div className="category-article-list water-camper-category-feature">
+            {slug === 'startup-story' && (
+              <div className="category-article-list">
                 <article className="category-article-card">
                   <div className="category-article-media">
-                    <Link className="category-article-image" to={WATER_CAMPER_ARTICLE.path} aria-label={`${WATER_CAMPER_ARTICLE.title} वाचा`}>
-                      <div className="water-camper-category-art" aria-hidden="true">
-                        <Building2 size={42} />
-                        <span>STARTUP STORY</span>
-                      </div>
-                      <span className="category-article-badge">Startup Story</span>
+                    <Link className="category-article-image" to={WATER_CAMPER_ARTICLE.path}>
+                      <img src={expressLogoUrl} alt={WATER_CAMPER_ARTICLE.title} loading="lazy" />
+                      <span className="category-article-badge">{WATER_CAMPER_ARTICLE.category}</span>
                     </Link>
                   </div>
                   <div className="category-article-copy">
-                    <div className="category-article-meta"><span>उत्पादन व्यवसाय मार्गदर्शक</span><span>६ डिसेंबर २०२६</span></div>
+                    <div className="category-article-meta"><span>स्टार्टअप Story</span></div>
                     <h2><Link to={WATER_CAMPER_ARTICLE.path}>{WATER_CAMPER_ARTICLE.title}</Link></h2>
-                    <p>{WATER_CAMPER_ARTICLE.description}</p>
-                    <Link className="category-read-more" to={WATER_CAMPER_ARTICLE.path}>पूर्ण मार्गदर्शक वाचा »</Link>
+                    <p>{WATER_CAMPER_ARTICLE.excerpt}</p>
+                    <Link className="category-read-more" to={WATER_CAMPER_ARTICLE.path}>पूर्ण लेख वाचा »</Link>
                   </div>
                 </article>
               </div>
             )}
             {state.status === 'loading' && <div className="data-loading" role="status">Articles लोड होत आहेत…</div>}
             {state.status === 'error' && <div className="data-notice" role="alert">Category articles लोड करता आले नाहीत. कृपया नंतर पुन्हा प्रयत्न करा.</div>}
-            {state.status === 'success' && (state.articles.length > 0 || !showWaterCamperArticle) && (
+            {state.status === 'success' && (
               state.articles.length ? <>
                 <div className="category-article-list">{state.articles.map((article) => {
                   const categoryArticle = {
@@ -1710,7 +1696,7 @@ function CategoryArchive({ categoryName = '' } = {}) {
                     )}
                   </nav>
                 )}
-              </> : <div className="empty-state"><h3>{categoryName ? 'Business Loans मध्ये Articles उपलब्ध नाहीत' : 'या Category मध्ये Articles उपलब्ध नाहीत'}</h3>{categoryName && <p>या विषयावरील नवे articles प्रकाशित झाल्यावर इथे दिसतील.</p>}</div>
+              </> : slug === 'startup-story' ? null : <div className="empty-state"><h3>{categoryName ? 'Business Loans मध्ये Articles उपलब्ध नाहीत' : 'या Category मध्ये Articles उपलब्ध नाहीत'}</h3>{categoryName && <p>या विषयावरील नवे articles प्रकाशित झाल्यावर इथे दिसतील.</p>}</div>
             )}
           </div>
         </main>
@@ -5530,7 +5516,6 @@ function AppContent() {
       <main>
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path={WATER_CAMPER_ARTICLE.path} element={<WaterCamperBusinessArticle />} />
           <Route path="/business-ideas" element={<BusinessIdeas />} />
           <Route path="/business-ideas/:id" element={<BusinessDetails />} />
           <Route path="/add-idea" element={<AddBusinessIdea />} />
@@ -5549,6 +5534,7 @@ function AppContent() {
           <Route path="/articles" element={<Articles />} />
           <Route path="/all-posts" element={<Articles />} />
           <Route path="/category/:slug" element={<CategoryArchive />} />
+          <Route path="/business/20-litre-water-camper-manufacturing" element={<StartupStoryCamperArticle />} />
           <Route path="/article-preview" element={<ArticlePreviewPage />} />
           <Route path="/articles/:id" element={<ArticleDetails />} />
           <Route path="/directory" element={<BusinessDirectory />} />

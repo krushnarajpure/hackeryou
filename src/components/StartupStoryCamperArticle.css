@@ -1,0 +1,9 @@
+.water-camper-article-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.water-camper-article-content a {
+  overflow-wrap: anywhere;
+}
