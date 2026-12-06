@@ -16,4 +16,5 @@ const ideaSchema = new mongoose.Schema({
   isPublished: { type: Boolean, default: true }
 }, { timestamps: true });
 ideaSchema.index({ title: 'text', description: 'text' });
+ideaSchema.index({ isPublished: 1, createdAt: -1 });
 module.exports = mongoose.model('BusinessIdea', ideaSchema);

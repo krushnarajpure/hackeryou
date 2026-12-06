@@ -1,7 +1,8 @@
-import PopularPostsSidebar from './PopularPostsSidebar'
 import logoUrl from '../image/fallback-logo.svg'
 import ArticleAuthor, { ArticleAuthorLogo } from './ArticleAuthor'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+
+const PopularPostsSidebar = lazy(() => import('./PopularPostsSidebar'))
 
 export default function ArticleDetailLayout({
   header,
@@ -121,7 +122,7 @@ export default function ArticleDetailLayout({
         <div className="reference-sidebar-column">
           <div className="reference-sidebar-sticky">
             {articleDetail && socialLinks}
-            <PopularPostsSidebar />
+            <Suspense fallback={null}><PopularPostsSidebar /></Suspense>
           </div>
         </div>
       </div>

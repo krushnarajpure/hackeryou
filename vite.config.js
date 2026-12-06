@@ -8,6 +8,19 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    build: {
+      rolldownOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined
+            if (/node_modules[\\/](react|react-dom|react-router-dom)[\\/]/.test(id)) return 'react-vendor'
+            if (id.includes('node_modules/lucide-react')) return 'ui-vendor'
+            if (id.includes('node_modules/dompurify')) return 'html-vendor'
+            return undefined
+          }
+        }
+      }
+    },
     define: {
       'process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID': JSON.stringify(env.NEXT_PUBLIC_GA_MEASUREMENT_ID || '')
     },

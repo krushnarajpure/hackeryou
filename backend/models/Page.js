@@ -23,4 +23,5 @@ const pageSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 pageSchema.index({ title: 'text', content: 'text' });
+pageSchema.index({ isPublished: 1, status: 1, updatedAt: -1 });
 module.exports = mongoose.model('Page', pageSchema);

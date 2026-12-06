@@ -46,6 +46,7 @@ const articleSchema = new mongoose.Schema({
   archivedAt: { type: Date, default: null }
 }, { timestamps: true });
 articleSchema.index({ title: 'text', content: 'text', seoDescription: 'text' });
+articleSchema.index({ isPublished: 1, archivedAt: 1, publicationDate: -1, createdAt: -1 });
 articleSchema.pre('validate', function normalizePublicAuthorName() {
   this.authorName = 'मराठी उद्योजक';
 });

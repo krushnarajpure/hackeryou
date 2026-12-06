@@ -1,19 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
-  ArrowLeft, ArrowRight, ArrowUp, BadgeIndianRupee, Building2, CalendarDays, ChevronRight, CircleUserRound, Clock3, Eye, FileCheck, ImagePlus, Landmark, Laptop,
+  ArrowLeft, ArrowRight, ArrowUp, BadgeIndianRupee, Building2, ChevronRight, CircleUserRound, Clock3, Eye, FileCheck, ImagePlus, Landmark, Laptop,
   MessageCircle, HeartHandshake, Home, Leaf, Lightbulb, MapPin, Menu, Phone, Rocket, Save, Search, Send, Settings, Sparkles, Sprout, Store,
-  TrendingUp, WandSparkles, Wrench, X
+  TrendingUp, WandSparkles, X
 } from 'lucide-react'
 import NewsTicker from './components/NewsTicker'
 import { ArticleHeader } from './components/ArticleHeader'
 import ArticleAuthor, { PUBLIC_AUTHOR_NAME } from './components/ArticleAuthor'
 import ArticleDetailLayout from './components/ArticleDetailLayout'
-import PopularPostsSidebar from './components/PopularPostsSidebar'
+import WaterCamperBusinessArticle from './components/WaterCamperBusinessArticle'
+import { WATER_CAMPER_ARTICLE } from './data/waterCamperArticle'
 import SeoHead, { SITE_URL } from './components/SeoHead'
-import GoogleAnalytics from './components/GoogleAnalytics'
-import WebsiteAnalytics from './components/WebsiteAnalytics'
-import TissuePaperArticleContent from './components/TissuePaperArticleContent'
 import { normalizeWebsiteSettings, useSetWebsiteSettings, useWebsiteSettings } from './context/websiteSettings'
 import { WebsiteSettingsProvider } from './context/WebsiteSettingsContext'
 import DOMPurify from 'dompurify'
@@ -30,6 +28,11 @@ import {
 } from './utils/tissuePaperVideos'
 import { uploadArticleImage } from './utils/uploadArticleImage'
 import './App.css'
+
+const GoogleAnalytics = lazy(() => import('./components/GoogleAnalytics'))
+const WebsiteAnalytics = lazy(() => import('./components/WebsiteAnalytics'))
+const PopularPostsSidebar = lazy(() => import('./components/PopularPostsSidebar'))
+const TissuePaperArticleContent = lazy(() => import('./components/TissuePaperArticleContent'))
 
 function mapBusinessIdea(idea) {
   const investmentValue = Number(idea.investment)
@@ -1034,7 +1037,7 @@ function HomePage() {
             </div>
           </div>
           <div className="home-hero-art">
-            <div className="home-hero-photo home-hero-photo-main"><img src="https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=1200&q=85" alt="व्यवसाय नियोजनावर चर्चा करणारी टीम" /></div>
+            <div className="home-hero-photo home-hero-photo-main"><img src="https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=900&q=78" alt="व्यवसाय नियोजनावर चर्चा करणारी टीम" width="900" height="600" fetchPriority="high" decoding="async" /></div>
             <div className="home-hero-photo-badge">
               <span><Building2 size={18} aria-hidden="true" /></span>
               <div><strong>मराठी उद्योजकांसाठी</strong><small>कल्पना · मार्गदर्शन · संधी</small></div>
@@ -1084,7 +1087,7 @@ function HomePage() {
                   return (
                     <Link className="home-new-post-slider__card" to={`/articles/${article.id}`} key={article.id} aria-label={`${article.title} वाचा`}>
                       <div className="home-new-post-slider__image-wrap">
-                        <img src={article.image} alt={article.title} loading="lazy" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = logoUrl }} />
+                        <img src={article.image} alt={article.title} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = logoUrl }} />
                         {article.tag && <span className="home-new-post-slider__category">{article.tag}</span>}
                       </div>
                       <div className="home-new-post-slider__copy">
@@ -1153,7 +1156,7 @@ function HomePage() {
                   return (
                     <article className="home-article-card" key={article.id || article.title}>
                       <Link className="home-article-image" to={`/articles/${article.id}`}>
-                        <img src={article.image} alt={article.title} loading="lazy" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = logoUrl }} />
+                        <img src={article.image} alt={article.title} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = logoUrl }} />
                       </Link>
                       <div className="home-article-copy">
                         <span className="home-article-category">{section.title}</span>
@@ -1322,6 +1325,10 @@ function SuccessStories() {
       </section>
       <section className="stories-page">
         <div className="container">
+          <div className="water-camper-story-promo">
+            <div><span>उत्पादन व्यवसाय मार्गदर्शक · Startup Story</span><strong>२० लिटर वॉटर कॅम्पर व्यवसायाचा DPR आणि editable खर्च कॅल्क्युलेटर</strong></div>
+            <Link to={WATER_CAMPER_ARTICLE.path}>मार्गदर्शक वाचा <ArrowRight size={15} /></Link>
+          </div>
           <div className="stories-toolbar"><h2>प्रेरणादायी कथा</h2><Link to="/add-story">+ तुमची Success Story पाठवा</Link></div>
           {storyState.status === 'loading' && <div className="data-loading" role="status">Success Stories लोड होत आहेत…</div>}
           {storyState.status === 'error' && <div className="data-notice" role="alert">{storyState.error}</div>}
@@ -1544,6 +1551,8 @@ function CategoryArchive({ categoryName = '' } = {}) {
     ? 'व्यवसाय कर्ज | Business Loans'
     : slug === 'business-loans'
       ? 'व्यवसाय कर्ज | Business Loans'
+      : slug === 'startup-story'
+        ? 'स्टार्टअप Story'
     : slug === 'entrepreneurship'
     ? 'उद्योजकता'
     : slug === 'sarkari-yojana'
@@ -1557,7 +1566,11 @@ function CategoryArchive({ categoryName = '' } = {}) {
           : (state.category || slug)
   const categorySubtitle = categoryName
     ? 'CMEGP, business loans आणि उद्योजकांसाठी आर्थिक मार्गदर्शन'
-    : slug.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')
+    : slug === 'startup-story'
+      ? 'नवीन उत्पादन व्यवसाय, गुंतवणूक आणि उद्योजकतेचे मराठी मार्गदर्शन'
+      : slug.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')
+  const showWaterCamperArticle = slug === 'startup-story'
+    && !state.articles.some((article) => article.slug === WATER_CAMPER_ARTICLE.slug)
   useEffect(() => {
     if (typeof categoryTitle !== 'string') return
     const categoryNames = {
@@ -1566,6 +1579,7 @@ function CategoryArchive({ categoryName = '' } = {}) {
       'sarkari-yojana': { title: 'सरकारी योजना महाराष्ट्र उद्योजकांसाठी', description: 'Government Schemes for Entrepreneurs आणि महाराष्ट्रातील सरकारी योजना, पात्रता आणि अर्ज माहिती या category मध्ये वाचा.' },
       technology: { title: 'तंत्रज्ञान आणि उद्योग व्यवसाय माहिती', description: 'महाराष्ट्रातील तंत्रज्ञान, नवीन उद्योग व्यवसाय आणि digital Business Opportunities यांचे मराठी लेख वाचा.' },
       'farming-business': { title: 'शेती उद्योग आणि महाराष्ट्र व्यवसाय संधी', description: 'शेती उद्योग, कमी गुंतवणुकीत ग्रामीण व्यवसाय आणि Maharashtra Business Opportunities याबद्दल माहिती वाचा.' },
+      'startup-story': { title: 'स्टार्टअप Story आणि उत्पादन व्यवसाय मार्गदर्शन', description: 'उद्योजकांसाठी उत्पादन व्यवसाय, गुंतवणूक नियोजन आणि मराठी Startup Story मार्गदर्शक वाचा.' },
       'successful-farmers': { title: 'यशस्वी शेतकरी', fullTitle: 'यशस्वी शेतकरी | EXPRESS उद्योजक', description: 'महाराष्ट्रातील यशस्वी शेतकऱ्यांच्या प्रेरणादायी यशोगाथा, गाव-जिल्हा, शेतीचा प्रकार आणि प्रकाशित लेख वाचा.' },
       'personality-development': { title: 'स्वतःचा विकास आणि उद्योजक Skill', description: 'व्यवसायासाठी personality development, leadership आणि व्यक्तिमत्त्व विकासाचे मराठी लेख वाचा.' }
     }
@@ -1610,9 +1624,30 @@ function CategoryArchive({ categoryName = '' } = {}) {
               <h1>{categoryTitle}</h1>
               <p>{categorySubtitle}</p>
             </header>
+            {showWaterCamperArticle && (
+              <div className="category-article-list water-camper-category-feature">
+                <article className="category-article-card">
+                  <div className="category-article-media">
+                    <Link className="category-article-image" to={WATER_CAMPER_ARTICLE.path} aria-label={`${WATER_CAMPER_ARTICLE.title} वाचा`}>
+                      <div className="water-camper-category-art" aria-hidden="true">
+                        <Building2 size={42} />
+                        <span>STARTUP STORY</span>
+                      </div>
+                      <span className="category-article-badge">Startup Story</span>
+                    </Link>
+                  </div>
+                  <div className="category-article-copy">
+                    <div className="category-article-meta"><span>उत्पादन व्यवसाय मार्गदर्शक</span><span>६ डिसेंबर २०२६</span></div>
+                    <h2><Link to={WATER_CAMPER_ARTICLE.path}>{WATER_CAMPER_ARTICLE.title}</Link></h2>
+                    <p>{WATER_CAMPER_ARTICLE.description}</p>
+                    <Link className="category-read-more" to={WATER_CAMPER_ARTICLE.path}>पूर्ण मार्गदर्शक वाचा »</Link>
+                  </div>
+                </article>
+              </div>
+            )}
             {state.status === 'loading' && <div className="data-loading" role="status">Articles लोड होत आहेत…</div>}
             {state.status === 'error' && <div className="data-notice" role="alert">Category articles लोड करता आले नाहीत. कृपया नंतर पुन्हा प्रयत्न करा.</div>}
-            {state.status === 'success' && (
+            {state.status === 'success' && (state.articles.length > 0 || !showWaterCamperArticle) && (
               state.articles.length ? <>
                 <div className="category-article-list">{state.articles.map((article) => {
                   const categoryArticle = {
@@ -1681,7 +1716,7 @@ function CategoryArchive({ categoryName = '' } = {}) {
         </main>
         <aside className="category-archive-sidebar">
           <SiteSocialLinks className="category-archive-social-links" categoryArchive />
-          <PopularPostsSidebar />
+          <Suspense fallback={null}><PopularPostsSidebar /></Suspense>
         </aside>
       </div>
     </section>
@@ -1843,7 +1878,7 @@ function SimplePage({ title, children }) {
     <section className="section">
       <div className="container simple-page-layout">
         <div className="simple-copy">{children}</div>
-        <aside className="reference-sidebar-sticky"><PopularPostsSidebar /></aside>
+        <aside className="reference-sidebar-sticky"><Suspense fallback={null}><PopularPostsSidebar /></Suspense></aside>
       </div>
     </section>
   </>
@@ -2126,7 +2161,7 @@ function Contact() {
         </main>
         <aside className="reference-sidebar-column contact-reference-sidebar">
           <SiteSocialLinks className="contact-reference-social-links" />
-          <PopularPostsSidebar title="Popular" />
+          <Suspense fallback={null}><PopularPostsSidebar title="Popular" /></Suspense>
         </aside>
       </div>
     </section>
@@ -2434,7 +2469,7 @@ function ArticleDetails({ previewArticle, isPreview = false }) {
       {article.id === 'cmegp-maharashtra-business-loan-subsidy-2026' && <CmegpLoanVideo />}
       {typeof article.content === 'string' && (
         article.id === TISSUE_PAPER_ARTICLE_SLUG
-          ? <TissuePaperArticleContent html={articleContentHtml} />
+          ? <Suspense fallback={null}><TissuePaperArticleContent html={articleContentHtml} /></Suspense>
           : <div
             className={`reference-rich-content${article.id === 'cmegp-maharashtra-business-loan-subsidy-2026' ? ' reference-rich-content--cmegp' : ''}`}
             dangerouslySetInnerHTML={{ __html: articleContentHtml }}
@@ -5488,13 +5523,14 @@ function AppContent() {
         if (event.target instanceof Element && event.target.closest('a')) event.preventDefault()
       } : undefined}
     >
-      {!isArticlePreviewRoute && <GoogleAnalytics />}
-      {!isArticlePreviewRoute && <WebsiteAnalytics />}
+      {!isArticlePreviewRoute && <Suspense fallback={null}><GoogleAnalytics /></Suspense>}
+      {!isArticlePreviewRoute && <Suspense fallback={null}><WebsiteAnalytics /></Suspense>}
       <SeoHead />
       {!isAdminRoute && <Header />}
       <main>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path={WATER_CAMPER_ARTICLE.path} element={<WaterCamperBusinessArticle />} />
           <Route path="/business-ideas" element={<BusinessIdeas />} />
           <Route path="/business-ideas/:id" element={<BusinessDetails />} />
           <Route path="/add-idea" element={<AddBusinessIdea />} />

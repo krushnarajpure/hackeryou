@@ -47,6 +47,38 @@ app.use('/api', rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false
 }));
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET') {
+    const publicCachePaths = [
+      /^\/articles(?:\/latest|\/popular|\/related\/[^/]+)?$/,
+      /^\/articles\/slug\/[^/]+$/,
+      /^\/categories$/,
+      /^\/business-ideas(?:\/[^/]+)?$/,
+      /^\/schemes(?:\/[^/]+)?$/,
+      /^\/stories(?:\/[^/]+)?$/,
+      /^\/pages\/[^/]+$/,
+      /^\/businesses\/(?:slug\/)?[^/]+$/,
+      /^\/store\/books(?:\/[^/]+)?$/,
+      /^\/cms\/public(?:\/.*)?$/,
+      /^\/homepage$/,
+      /^\/api\/articles(?:\/latest|\/popular|\/related\/[^/]+)?$/,
+      /^\/api\/articles\/slug\/[^/]+$/,
+      /^\/api\/categories$/,
+      /^\/api\/business-ideas(?:\/[^/]+)?$/,
+      /^\/api\/schemes(?:\/[^/]+)?$/,
+      /^\/api\/stories(?:\/[^/]+)?$/,
+      /^\/api\/pages\/[^/]+$/,
+      /^\/api\/businesses\/(?:slug\/)?[^/]+$/,
+      /^\/api\/store\/books(?:\/[^/]+)?$/,
+      /^\/api\/cms\/public(?:\/.*)?$/,
+      /^\/api\/homepage$/,
+    ];
+    if (publicCachePaths.some((pattern) => pattern.test(req.path))) {
+      res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
+    }
+  }
+  next();
+});
 
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { fallthrough: false }));
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', database: 'connected' }));
@@ -121,6 +153,8 @@ app.get('/sitemap.xml', async (_req, res, next) => {
       '/schemes',
       '/stories',
       '/articles',
+      '/category/startup-story',
+      '/business/20-litre-water-camper-manufacturing',
       '/business-licenses',
       '/business-setup',
       '/government-schemes',

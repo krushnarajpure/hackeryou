@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { createWaterCamperStructuredData, WATER_CAMPER_ARTICLE } from '../src/data/waterCamperArticle.js'
 
 const SITE_URL = 'https://expressudyojak.vercel.app'
 const SITE_NAME = 'Express Udyojak'
@@ -22,6 +23,7 @@ const routeDefinitions = [
 ]
 
 const staticRouteMetadata = [
+  { pattern: /^\/business\/20-litre-water-camper-manufacturing\/?$/, title: `${WATER_CAMPER_ARTICLE.title} | EXPRESS उद्योजक`, description: WATER_CAMPER_ARTICLE.description, article: true },
   { pattern: /^\/$/, title: 'Express Udyojak | मराठी व्यवसाय कल्पना व सरकारी योजना', description: 'महाराष्ट्रातील उद्योजकांसाठी नवीन व्यवसाय कल्पना, कमी गुंतवणुकीचे उद्योग, सरकारी योजना आणि मशीनरी व फ्रँचायझी माहिती मराठीत वाचा.' },
   { pattern: /^\/business-ideas\/?$/, title: 'नवीन व्यवसाय कल्पना आणि कमी गुंतवणुकीचे उद्योग | Express Udyojak', description: 'Maharashtra मधील नवीन Small Business Ideas, कमी गुंतवणुकीचे Business Ideas आणि उद्योग सुरू करण्याची माहिती मराठीत मिळवा.' },
   { pattern: /^\/guidance\/?$/, title: 'व्यवसाय मार्गदर्शन | Express Udyojak', description: 'महाराष्ट्रातील उद्योजकांसाठी व्यवसाय सुरू करण्याचे मार्गदर्शन, नियोजन आणि उपयुक्त माहिती मराठीत वाचा.' },
@@ -40,6 +42,7 @@ const staticRouteMetadata = [
   { pattern: /^\/dmca-notice\/?$/, title: 'कॉपीराइट सूचना (DMCA) | Express Udyojak', description: 'एक्सप्रेस उद्योजकवरील कॉपीराइटविषयक सूचना आणि सामग्रीबाबत तक्रार पाठवण्याची प्रक्रिया वाचा.' },
   { pattern: /^\/affiliate-disclosure-marathi-udyojak\/?$/, title: 'Affiliate Disclosure | Express Udyojak', description: 'Affiliate links, संभाव्य मोबदला आणि एक्सप्रेस उद्योजकचे पारदर्शकता धोरण जाणून घ्या.' },
   { pattern: /^\/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online\/?$/, title: 'समुदाय माहिती | Express Udyojak', description: 'एक्सप्रेस उद्योजकच्या समुदाय आणि संपर्कविषयक माहिती वाचा.' },
+  { pattern: /^\/category\/startup-story\/?$/, title: 'स्टार्टअप Story आणि उत्पादन व्यवसाय मार्गदर्शन | Express Udyojak', description: 'उद्योजकांसाठी उत्पादन व्यवसाय, गुंतवणूक नियोजन आणि मराठी Startup Story मार्गदर्शक वाचा.' },
   { pattern: /^\/category\/[^/]+\/?$|^\/business-loans\/?$|^\/business-licenses\/?$|^\/business-setup\/?$|^\/government-schemes\/?$|^\/machinery-equipment\/?$|^\/franchise-opportunities\/?$/, title: 'व्यवसाय आणि उद्योग लेख | Express Udyojak', description: 'महाराष्ट्रातील उद्योजकांसाठी संबंधित व्यवसाय कल्पना, सरकारी योजना, तंत्रज्ञान आणि उद्योगविषयक लेख वाचा.' },
 ]
 
@@ -325,15 +328,20 @@ export default async function handler(req, res) {
     const isPrivate = privateRoutePatterns.some((pattern) => pattern.test(pathname))
     if (staticRoute) {
       const canonicalPath = pathname.replace(/\/+$/, '') || '/'
+      const waterCamperSchemas = staticRoute.article ? createWaterCamperStructuredData(SITE_URL) : null
       const metadata = {
         title: staticRoute.title,
         description: staticRoute.description,
         canonicalUrl: `${SITE_URL}${canonicalPath}`,
-        type: 'website',
-        image: `${SITE_URL}/favicon.svg`,
+        type: staticRoute.article ? 'article' : 'website',
+        image: staticRoute.article ? '' : `${SITE_URL}/favicon.svg`,
         imageAlt: 'Express Udyojak',
-        schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: staticRoute.title, description: staticRoute.description, url: `${SITE_URL}${canonicalPath}`, inLanguage: 'mr' },
-        breadcrumbItems: canonicalPath === '/'
+        schema: waterCamperSchemas
+          ? { '@context': 'https://schema.org', '@graph': [waterCamperSchemas.article, waterCamperSchemas.faq] }
+          : { '@context': 'https://schema.org', '@type': 'WebPage', name: staticRoute.title, description: staticRoute.description, url: `${SITE_URL}${canonicalPath}`, inLanguage: 'mr' },
+        breadcrumbItems: waterCamperSchemas
+          ? waterCamperSchemas.breadcrumb.itemListElement
+          : canonicalPath === '/'
           ? []
           : [
             { '@type': 'ListItem', position: 1, name: 'मुख्यपृष्ठ', item: `${SITE_URL}/` },

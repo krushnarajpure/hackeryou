@@ -620,8 +620,12 @@ exports.addArticleComment = async (req, res) => {
 
 exports.getLatestArticles = async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 12, 50);
-  const articles = await Article.find({ isPublished: true }).populate('author', 'name').sort({ publicationDate: -1, createdAt: -1 }).limit(limit);
-  res.json({ articles: articles.map(withoutPrivateComments) });
+  const articles = await Article.find({ isPublished: true, archivedAt: null })
+    .select('title slug subtitle excerpt category featuredImage ogImage image imageAlt publicationDate authorName seoTitle seoDescription canonicalUrl robotsIndex robotsFollow updatedAt createdAt')
+    .sort({ publicationDate: -1, createdAt: -1 })
+    .limit(limit)
+    .lean();
+  res.json({ articles });
 };
 
 exports.getPopularArticles = async (req, res) => {

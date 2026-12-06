@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import expressLogoUrl from '../image/express-udyojak-logo.png'
 import { applySeoMetadata, SITE_NAME, SITE_URL } from '../utils/seoMetadata'
+import { createWaterCamperStructuredData, WATER_CAMPER_ARTICLE } from '../data/waterCamperArticle'
 
 export { SITE_NAME, SITE_URL }
 
@@ -11,6 +12,7 @@ const routeMetadata = [
   { pattern: /^\/guidance\/?$/, title: 'व्यवसाय मार्गदर्शन | Express Udyojak', description: 'महाराष्ट्रातील उद्योजकांसाठी व्यवसाय सुरू करण्याचे मार्गदर्शन, नियोजन आणि उपयुक्त माहिती मराठीत वाचा.' },
   { pattern: /^\/schemes\/?$/, title: 'सरकारी योजना महाराष्ट्र उद्योजकांसाठी | Express Udyojak', description: 'Entrepreneurs आणि small businesses साठी सरकारी योजना, पात्रता आणि अर्ज प्रक्रिया याबद्दल मराठी माहिती वाचा.' },
   { pattern: /^\/business-loans\/?$/, title: 'व्यवसाय कर्ज आणि व्यवसायासाठी आर्थिक मदत | Express Udyojak', description: 'व्यवसाय कर्ज, लघुउद्योजक वित्तपुरवठा आणि उपलब्ध योजना याबद्दल नेमकी मराठी मार्गदर्शन वाचा.' },
+  { pattern: /^\/business\/20-litre-water-camper-manufacturing\/?$/, title: `${WATER_CAMPER_ARTICLE.title} | EXPRESS उद्योजक`, description: WATER_CAMPER_ARTICLE.description, article: true },
   { pattern: /^\/category\/[^/]+\/?$/, title: 'व्यवसाय आणि उद्योग लेख | Express Udyojak', description: 'महाराष्ट्रातील उद्योजकांसाठी संबंधित व्यवसाय कल्पना, सरकारी योजना, तंत्रज्ञान आणि उद्योगविषयक लेख वाचा.' },
   { pattern: /^\/articles\/?$/, title: 'सर्व नवीन पोस्ट आणि उद्योजकता लेख | Express Udyojak', description: 'नवीन व्यवसाय कल्पना, उद्योग व्यवसाय माहिती, सरकारी योजना आणि Maharashtra business opportunities याबद्दल सर्व लेख वाचा.' },
   { pattern: /^\/all-posts\/?$/, title: 'सर्व मराठी उद्योजक लेख | Express Udyojak', description: 'व्यवसाय कल्पना, सरकारी योजना, मशीनरी, तंत्रज्ञान आणि उद्योजकता याबद्दल सर्व मराठी लेख एका ठिकाणी.' },
@@ -73,6 +75,10 @@ const categoryMetadata = {
     title: 'यशस्वी शेतकरी | EXPRESS उद्योजक',
     description: 'महाराष्ट्रातील यशस्वी शेतकऱ्यांच्या प्रेरणादायी यशोगाथा, गाव-जिल्हा आणि शेती प्रकार यांचे लेख वाचा.'
   },
+  'startup-story': {
+    title: 'स्टार्टअप Story आणि उत्पादन व्यवसाय मार्गदर्शन | Express Udyojak',
+    description: 'उद्योजकांसाठी उत्पादन व्यवसाय, गुंतवणूक नियोजन आणि मराठी Startup Story मार्गदर्शक वाचा.'
+  },
   'personality-development': {
     title: 'स्वतःची डेव्हलपमेंट आणि उद्योजक वाढ | Express Udyojak',
     description: 'व्यवसाय आणि व्यक्तिमत्त्व विकासासाठी व्यक्तिमत्त्व डेव्हलपमेंट, leadership आणि Entrepreneur skills यांची मराठी मार्गदर्शन.'
@@ -96,6 +102,11 @@ export default function SeoHead() {
   const location = useLocation()
 
   useEffect(() => {
+    const isWaterCamperArticle = location.pathname.replace(/\/+$/, '') === WATER_CAMPER_ARTICLE.path
+    if (isWaterCamperArticle) {
+      document.head.querySelector('script[data-server-seo="entity"]')?.remove()
+      document.head.querySelector('script[data-server-seo="breadcrumb"]')?.remove()
+    }
     const isArticlePage = /^\/articles\/[^/]+\/?$/.test(location.pathname)
     const isCategoryPage = /^\/category\/[^/]+\/?$/.test(location.pathname)
       || location.pathname.replace(/\/+$/, '') === '/business-loans'
@@ -120,6 +131,7 @@ export default function SeoHead() {
       description,
       canonicalPath,
       image: absoluteUrl(expressLogoUrl),
+      type: route?.article ? 'article' : 'website',
       noindex: isPrivate || route?.noindex || !route,
     })
 
@@ -177,6 +189,22 @@ export default function SeoHead() {
           { '@type': 'ListItem', position: 2, name: title.replace(` | ${SITE_NAME}`, ''), item: canonical }
         ]
       })
+    }
+
+    const articleSchema = document.head.querySelector('script[data-seo-schema="water-camper"]')
+    if (isWaterCamperArticle) {
+      const schemas = createWaterCamperStructuredData(SITE_URL)
+      const structuredData = articleSchema || document.createElement('script')
+      structuredData.type = 'application/ld+json'
+      structuredData.setAttribute('data-seo-schema', 'water-camper')
+      structuredData.textContent = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@graph': [schemas.article, schemas.faq]
+      })
+      if (!articleSchema) document.head.appendChild(structuredData)
+      if (breadcrumbSchema) breadcrumbSchema.textContent = JSON.stringify(schemas.breadcrumb)
+    } else {
+      articleSchema?.remove()
     }
   }, [location.pathname])
 

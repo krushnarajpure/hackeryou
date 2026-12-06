@@ -14,5 +14,6 @@ const successStorySchema = new mongoose.Schema({
 }, { timestamps: true });
 
 successStorySchema.index({ title: 'text', entrepreneurName: 'text', businessName: 'text', summary: 'text', story: 'text' });
+successStorySchema.index({ isPublished: 1, publicationDate: -1, createdAt: -1 });
 
 module.exports = mongoose.model('SuccessStory', successStorySchema);

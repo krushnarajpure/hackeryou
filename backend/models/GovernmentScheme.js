@@ -11,4 +11,5 @@ const schemeSchema = new mongoose.Schema({
   isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 schemeSchema.index({ name: 'text', description: 'text' });
+schemeSchema.index({ isActive: 1, createdAt: -1 });
 module.exports = mongoose.model('GovernmentScheme', schemeSchema);
