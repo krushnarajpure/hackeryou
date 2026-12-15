@@ -35,7 +35,11 @@ function normalizeSettings(settings = {}) {
     : officialSettings.whatsappNumber;
   const social = Object.fromEntries(SOCIAL_FIELDS.map((field) => [
     field,
-    isConfigured ? settings.social?.[field] || officialSettings.social[field] : officialSettings.social[field]
+    isConfigured
+      ? field === 'youtube' && settings.social?.[field] === 'https://www.youtube.com/@expresudyojak'
+        ? officialSettings.social[field]
+        : settings.social?.[field] || officialSettings.social[field]
+      : officialSettings.social[field]
   ]));
 
   return {

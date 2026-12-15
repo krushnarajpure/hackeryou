@@ -41,6 +41,17 @@ test('saved admin contact settings are preserved while unrelated social fields a
   assert.equal(settings.social.facebook, officialSettings.social.facebook);
 });
 
+test('the verified YouTube channel replaces the previous handle in saved settings', () => {
+  const settings = normalizeSettings({
+    contactSettingsVersion: officialSettings.version,
+    social: {
+      youtube: 'https://www.youtube.com/@expresudyojak'
+    }
+  });
+
+  assert.equal(settings.social.youtube, 'https://www.youtube.com/@expressudyojak');
+});
+
 test('partial settings updates migrate legacy values and mark contacts as configured', () => {
   const settings = prepareSettingsUpdate(
     { design: { primaryColor: '#123456' } },

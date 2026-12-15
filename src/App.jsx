@@ -1915,7 +1915,7 @@ const FOOTER_CONTENT_PAGES = {
           { label: 'WhatsApp वर संदेश पाठवा', href: 'https://wa.me/918975763519' },
           { label: 'Instagram', href: 'https://www.instagram.com/express_udyojak/' },
           { label: 'Facebook', href: 'https://www.facebook.com/people/udyojakexpress/61596853830702' },
-          { label: 'YouTube', href: 'https://www.youtube.com/@expresudyojak' }
+          { label: 'YouTube', href: 'https://www.youtube.com/@expressudyojak' }
         ],
         quote: 'एक्सप्रेस उद्योजक – व्यवसायाच्या प्रत्येक टप्प्यावर माहिती आणि प्रेरणा.'
       }
@@ -2023,7 +2023,7 @@ function FooterContentPage() {
             <li><a href="https://wa.me/918975763519" target="_blank" rel="noopener noreferrer">WhatsApp वर संदेश पाठवा</a></li>
             <li><a href="https://www.instagram.com/express_udyojak/" target="_blank" rel="noopener noreferrer">Instagram</a></li>
             <li><a href="https://www.facebook.com/people/udyojakexpress/61596853830702" target="_blank" rel="noopener noreferrer">Facebook</a></li>
-            <li><a href="https://www.youtube.com/@expresudyojak" target="_blank" rel="noopener noreferrer">YouTube</a></li>
+            <li><a href="https://www.youtube.com/@expressudyojak" target="_blank" rel="noopener noreferrer">YouTube</a></li>
           </ul>
         </section>
       </div>
@@ -2123,7 +2123,7 @@ function Contact() {
               <ul>
                 <li><a href={settings.social.instagram} target="_blank" rel="noopener noreferrer">Instagram: @express_udyojak</a></li>
                 <li><a href={settings.social.facebook} target="_blank" rel="noopener noreferrer">Facebook: एक्सप्रेस उद्योजक</a></li>
-                <li><a href={settings.social.youtube} target="_blank" rel="noopener noreferrer">YouTube: @expresudyojak</a></li>
+                <li><a href={settings.social.youtube} target="_blank" rel="noopener noreferrer">YouTube: @expressudyojak</a></li>
                 <li><a href={settings.whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp: {settings.contacts.whatsappNumber}</a></li>
               </ul>
             </section>
@@ -2693,7 +2693,7 @@ function PromotionsPage() {
             <li><a href="mailto:contactuyogak@gmail.com">contactuyogak@gmail.com</a></li>
             <li><a href="https://www.instagram.com/express_udyojak/" target="_blank" rel="noopener noreferrer">Instagram: @express_udyojak</a></li>
             <li><a href="https://www.facebook.com/people/udyojakexpress/61596853830702" target="_blank" rel="noopener noreferrer">Facebook: एक्सप्रेस उद्योजक</a></li>
-            <li><a href="https://www.youtube.com/@expresudyojak" target="_blank" rel="noopener noreferrer">YouTube: @expresudyojak</a></li>
+            <li><a href="https://www.youtube.com/@expressudyojak" target="_blank" rel="noopener noreferrer">YouTube: @expressudyojak</a></li>
           </ul>
           <blockquote>जाहिरात प्रकाशित झाली म्हणजे उत्पादनाची गुणवत्ता, विक्रेत्याची सेवा किंवा व्यवसायाच्या परिणामांची एक्सप्रेस उद्योजककडून हमी दिली आहे, असा अर्थ होत नाही. वाचकांनी स्वतः पडताळणी करावी.</blockquote>
         </section>
