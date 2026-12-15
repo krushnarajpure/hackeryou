@@ -22,8 +22,10 @@ const routeDefinitions = [
 ]
 
 const staticRouteMetadata = [
-  { pattern: /^\/business\/20-litre-water-camper-manufacturing\/?$/, title: '२० लिटर प्लास्टिक वॉटर कॅम्पर उत्पादन व्यवसाय: मशीनरी, कच्चा माल, गुंतवणूक, उत्पादन प्रक्रिया आणि नफा – संपूर्ण मार्गदर्शक | EXPRESS उद्योजक', description: '२० लिटर प्लास्टिक वॉटर कॅम्पर उत्पादन व्यवसायासाठी मशीनरी, कच्चा माल, गुंतवणूक, उत्पादन प्रक्रिया, बाजारपेठ आणि नफ्याची माहिती.', article: true },
-  { pattern: /^\/$/, title: 'Express Udyojak | मराठी व्यवसाय कल्पना व सरकारी योजना', description: 'महाराष्ट्रातील उद्योजकांसाठी नवीन व्यवसाय कल्पना, कमी गुंतवणुकीचे उद्योग, सरकारी योजना आणि मशीनरी व फ्रँचायझी माहिती मराठीत वाचा.' },
+  { pattern: /^\/business\/20-litre-water-camper-manufacturing\/?$/, title: '२० लिटर वॉटर कॅम्पर व्यवसाय | मशीनरी, खर्च आणि नफा', description: '२० लिटर प्लास्टिक वॉटर कॅम्पर उत्पादन व्यवसायाची संपूर्ण माहिती. मशीनरी, कच्चा माल, मोल्ड, गुंतवणूक, उत्पादन खर्च, सप्लायर, सरकारी योजना आणि नफा समजून घ्या.', article: true, image: `${SITE_URL}/water-camper-manufacturing-cover.png`, imageAlt: '२० लिटर प्लास्टिक वॉटर कॅम्पर उत्पादन व्यवसाय' },
+  { pattern: /^\/$/, title: 'EXPRESS उद्योजक | महाराष्ट्रातील व्यवसाय संधी.', description: 'महाराष्ट्रातील उद्योजकांसाठी मराठीत व्यवसाय कल्पना, उद्योग उभारणीचे मार्गदर्शन, मशीनरी व गुंतवणुकीची माहिती, सरकारी योजना आणि यशोगाथा वाचा.' },
+  { pattern: /^\/follow\/?$/, title: 'Follow EXPRESS उद्योजक | अधिकृत सोशल मीडिया', description: 'EXPRESS उद्योजकच्या अधिकृत Instagram, Facebook, YouTube आणि WhatsApp चॅनेल्सवरील नवीन पोस्ट्स, व्हिडिओ आणि व्यवसाय अपडेट्स पाहा.' },
+  { pattern: /^\/promotions\/?$/, title: 'व्यवसाय जाहिरात आणि प्रमोशन संधी | EXPRESS उद्योजक', description: 'तुमचा व्यवसाय, उत्पादन, मशीनरी किंवा प्रायोजित लेख महाराष्ट्रातील उद्योजक आणि व्यवसायविषयक वाचकांपर्यंत पोहोचवा.' },
   { pattern: /^\/business-ideas\/?$/, title: 'नवीन व्यवसाय कल्पना आणि कमी गुंतवणुकीचे उद्योग | Express Udyojak', description: 'Maharashtra मधील नवीन Small Business Ideas, कमी गुंतवणुकीचे Business Ideas आणि उद्योग सुरू करण्याची माहिती मराठीत मिळवा.' },
   { pattern: /^\/guidance\/?$/, title: 'व्यवसाय मार्गदर्शन | Express Udyojak', description: 'महाराष्ट्रातील उद्योजकांसाठी व्यवसाय सुरू करण्याचे मार्गदर्शन, नियोजन आणि उपयुक्त माहिती मराठीत वाचा.' },
   { pattern: /^\/schemes\/?$/, title: 'सरकारी योजना महाराष्ट्र उद्योजकांसाठी | Express Udyojak', description: 'Entrepreneurs आणि small businesses साठी सरकारी योजना, पात्रता आणि अर्ज प्रक्रिया याबद्दल मराठी माहिती वाचा.' },
@@ -52,7 +54,6 @@ const privateRoutePatterns = [
   /^\/add-idea(?:\/|$)/,
   /^\/add-story(?:\/|$)/,
   /^\/add-business(?:\/|$)/,
-  /^\/promotions(?:\/|$)/,
   /^\/search(?:\/|$)/,
   /^\/article-preview(?:\/|$)/,
 ]
@@ -314,7 +315,7 @@ export default async function handler(req, res) {
       title: `${SITE_NAME} | Page not found`,
       description: 'हा पृष्ठ उपलब्ध नाही.',
       canonicalUrl: `${SITE_URL}${pathname}`,
-      type: staticRoute.article ? 'article' : 'website',
+      type: 'website',
       image: '',
       schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Page not found', inLanguage: 'mr' },
       breadcrumbItems: [],
@@ -330,9 +331,9 @@ export default async function handler(req, res) {
         title: staticRoute.title,
         description: staticRoute.description,
         canonicalUrl: `${SITE_URL}${canonicalPath}`,
-        type: 'website',
-        image: `${SITE_URL}/favicon.svg`,
-        imageAlt: 'Express Udyojak',
+        type: staticRoute.article ? 'article' : 'website',
+        image: staticRoute.image || `${SITE_URL}/favicon.png`,
+        imageAlt: staticRoute.imageAlt || 'Express Udyojak',
         schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: staticRoute.title, description: staticRoute.description, url: `${SITE_URL}${canonicalPath}`, inLanguage: 'mr' },
         breadcrumbItems: canonicalPath === '/'
           ? []

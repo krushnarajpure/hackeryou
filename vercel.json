@@ -7,7 +7,7 @@
       ]
     },
     {
-      "source": "/(favicon.svg|robots.txt)",
+      "source": "/(favicon.ico|favicon(-48x48)?\\.png|apple-touch-icon\\.png|robots.txt)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=3600, must-revalidate" }
       ]

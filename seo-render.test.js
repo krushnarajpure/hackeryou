@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import handler from './api/seo-render.js'
 
-function createResponseCapture(path) {
+function createResponseCapture(path, method = 'GET') {
   const response = {
     headers: {},
     statusCode: 200,
@@ -14,16 +14,75 @@ function createResponseCapture(path) {
     },
   }
   return {
-    request: { method: 'GET', query: { path } },
+    request: { method, query: { path } },
     response,
   }
 }
 
-async function runHandler(path) {
-  const { request, response } = createResponseCapture(path)
+async function runHandler(path, method) {
+  const { request, response } = createResponseCapture(path, method)
   await handler(request, response)
   return response
 }
+
+test('homepage metadata identifies the homepage as the preferred URL', async () => {
+  const response = await runHandler('/')
+
+  assert.equal(response.statusCode, 200)
+  assert.match(response.body, /<title>EXPRESS उद्योजक \| महाराष्ट्रातील व्यवसाय संधी\.<\/title>/)
+  assert.match(response.body, /name="description" content="महाराष्ट्रातील उद्योजकांसाठी मराठीत व्यवसाय कल्पना, उद्योग उभारणीचे मार्गदर्शन, मशीनरी व गुंतवणुकीची माहिती, सरकारी योजना आणि यशोगाथा वाचा\."/)
+  assert.match(response.body, /name="robots" content="index,follow/)
+  assert.match(response.body, /<link rel="canonical" href="https:\/\/expressudyojak\.vercel\.app\/">/)
+  assert.match(response.body, /"@type":"Organization"/)
+  assert.match(response.body, /"@type":"WebSite"/)
+  assert.match(response.body, /href="\/favicon\.png"/)
+  assert.match(response.body, /"logo":"https:\/\/expressudyojak\.vercel\.app\/favicon\.png"/)
+  assert.equal(response.headers['x-robots-tag'], undefined)
+  assert.equal((response.body.match(/rel="canonical"/g) || []).length, 1)
+})
+
+test('private routes remain noindex', async () => {
+  for (const path of ['/admin', '/auth', '/search']) {
+    const response = await runHandler(path)
+
+    assert.equal(response.statusCode, 200)
+    assert.match(response.body, /name="robots" content="noindex,nofollow"/)
+  }
+})
+
+test('unsupported methods return a noindex not-found response', async () => {
+  const response = await runHandler('/', 'POST')
+
+  assert.equal(response.statusCode, 404)
+  assert.match(response.body, /name="robots" content="noindex,nofollow"/)
+})
+
+test('public promotion page remains indexable', async () => {
+  const response = await runHandler('/promotions')
+
+  assert.equal(response.statusCode, 200)
+  assert.match(response.body, /<title>व्यवसाय जाहिरात आणि प्रमोशन संधी \| EXPRESS उद्योजक<\/title>/)
+  assert.match(response.body, /name="robots" content="index,follow/)
+  assert.match(response.body, /<link rel="canonical" href="https:\/\/expressudyojak\.vercel\.app\/promotions">/)
+})
+
+test('follow page is server-rendered with indexable social hub metadata', async () => {
+  const response = await runHandler('/follow')
+
+  assert.equal(response.statusCode, 200)
+  assert.match(response.body, /<title>Follow EXPRESS उद्योजक \| अधिकृत सोशल मीडिया<\/title>/)
+  assert.match(response.body, /rel="canonical" href="https:\/\/expressudyojak\.vercel\.app\/follow"/)
+  assert.match(response.body, /name="robots" content="index,follow/)
+})
+
+test('privacy policy keeps its own indexable canonical URL', async () => {
+  const response = await runHandler('/privacy-policy')
+
+  assert.equal(response.statusCode, 200)
+  assert.match(response.body, /<title>Privacy Policy \| Express Udyojak<\/title>/)
+  assert.match(response.body, /<link rel="canonical" href="https:\/\/expressudyojak\.vercel\.app\/privacy-policy">/)
+  assert.doesNotMatch(response.body, /<link rel="canonical" href="https:\/\/expressudyojak\.vercel\.app\/">/)
+})
 
 test('business idea metadata is present once in the initial HTML', async () => {
   const originalFetch = globalThis.fetch

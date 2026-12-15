@@ -17,7 +17,7 @@ app.use(helmet({
     directives: {
       ...helmet.contentSecurityPolicy.getDefaultDirectives(),
       'script-src': ["'self'", 'https://checkout.razorpay.com'],
-      'frame-src': ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
+      'frame-src': ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com', 'https://www.instagram.com', 'https://www.facebook.com', 'https://www.youtube-nocookie.com'],
       'connect-src': ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com']
     }
   }
@@ -96,7 +96,6 @@ Disallow: /checkout
 Disallow: /add-idea
 Disallow: /add-story
 Disallow: /add-business
-Disallow: /promotions
 Disallow: /search
 Disallow: /article-preview
 
@@ -135,7 +134,7 @@ app.get('/sitemap.xml', async (_req, res, next) => {
     };
 
     const [articles, categories, ideas, schemes, stories, pages, books, businesses] = await Promise.all([
-      Article.find({ isPublished: true, archivedAt: null }).select('slug updatedAt canonicalUrl').sort({ updatedAt: -1 }),
+      Article.find({ isPublished: true, archivedAt: null, robotsIndex: { $ne: false } }).select('slug updatedAt canonicalUrl').sort({ updatedAt: -1 }),
       Category.find({ isActive: true }).select('slug updatedAt'),
       BusinessIdea.find({ isPublished: true }).select('slug updatedAt'),
       Scheme.find({ isActive: true }).select('slug updatedAt'),
@@ -149,6 +148,7 @@ app.get('/sitemap.xml', async (_req, res, next) => {
       '/',
       '/business-ideas',
       '/business/20-litre-water-camper-manufacturing',
+      '/follow',
       '/guidance',
       '/business-loans',
       '/schemes',
@@ -163,12 +163,12 @@ app.get('/sitemap.xml', async (_req, res, next) => {
       '/about-us',
       '/contact-us',
       '/faq',
+      '/promotions',
       '/privacy-policy',
       '/terms-and-conditions',
       '/dmca-notice',
       '/affiliate-disclosure-marathi-udyojak',
       '/books',
-      '/privacy-policy-2',
       '/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online'
     ];
     const entries = staticPaths.map((pathname) => ({ loc: `${publicSiteUrl}${pathname}`, lastmod: null }));
@@ -181,9 +181,8 @@ app.get('/sitemap.xml', async (_req, res, next) => {
     schemes.forEach((scheme) => scheme.slug && entries.push({ loc: `${publicSiteUrl}/schemes/${scheme.slug}`, lastmod: isoDate(scheme.updatedAt) }));
     stories.forEach((story) => story.slug && entries.push({ loc: `${publicSiteUrl}/stories/${story.slug}`, lastmod: isoDate(story.updatedAt) }));
     pages.forEach((page) => {
-      if (!page.slug) return;
+      if (!page.slug || page.slug === 'privacy-policy' || page.slug === 'privacy-policy-2') return;
       const specialPaths = {
-        'privacy-policy-2': '/privacy-policy-2',
         'marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online': '/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online'
       };
       const fallbackPath = specialPaths[page.slug] || `/page/${encodeURIComponent(page.slug)}`;
@@ -207,6 +206,7 @@ app.get('/sitemap.xml', async (_req, res, next) => {
   }
 });
 app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/social', require('./routes/socialRoutes'));
 app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/businesses', require('./routes/businessRoutes'));
 app.use('/api/categories', require('./routes/categoryRoutes'));

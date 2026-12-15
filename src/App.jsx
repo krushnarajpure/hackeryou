@@ -9,6 +9,7 @@ import NewsTicker from './components/NewsTicker'
 import { ArticleHeader } from './components/ArticleHeader'
 import ArticleAuthor, { PUBLIC_AUTHOR_NAME } from './components/ArticleAuthor'
 import ArticleDetailLayout from './components/ArticleDetailLayout'
+import FollowPage from './components/FollowPage'
 import StartupStoryCamperArticle from './components/StartupStoryCamperArticle'
 import SeoHead, { SITE_URL } from './components/SeoHead'
 import { normalizeWebsiteSettings, useSetWebsiteSettings, useWebsiteSettings } from './context/websiteSettings'
@@ -527,8 +528,6 @@ function useLiveStories(page = 1) {
 }
 
 function useLiveNavigation() {
-  const settings = useWebsiteSettings()
-  const followLinks = useMemo(() => getOfficialSocialLinks(settings).map(({ label, to }) => ({ label, to })), [settings])
   const fallback = useMemo(() => [
     { label: 'Home', to: '/', children: [] },
     { label: 'उद्योजकता', to: '/category/entrepreneurship' },
@@ -547,9 +546,9 @@ function useLiveNavigation() {
       { label: 'यशस्वी शेतकरी', to: '/category/successful-farmers' }
     ] },
     { label: 'स्टार्टअप Story', to: '/category/startup-story' },
-    { label: 'Follow', to: '/contact', children: followLinks },
+    { label: 'Follow', to: '/follow', children: [] },
     { label: 'Search', to: '/search', children: [] }
-  ], [followLinks])
+  ], [])
   const [items, setItems] = useState(fallback)
   useEffect(() => {
     const controller = new AbortController()
@@ -737,7 +736,7 @@ function Header() {
               <input aria-label="Search" value={mobileSearch} onChange={(event) => setMobileSearch(event.target.value)} placeholder="Search ..." />
               <button type="submit" aria-label="Search"><Search size={20} /></button>
             </form>
-            {navItems.filter((item) => item.label !== 'Search' && item.label !== 'Follow').map((item) => item.children?.length ? (
+            {navItems.filter((item) => item.label !== 'Search').map((item) => item.children?.length ? (
               <div className="mobile-nav-group" key={item.to}>
                 <button type="button" aria-expanded={mobileExpanded === item.to} onClick={() => setMobileExpanded(mobileExpanded === item.to ? '' : item.to)}>{item.label}<ChevronRight className={mobileExpanded === item.to ? 'expanded' : ''} size={16}/></button>
                 {mobileExpanded === item.to && <div className="mobile-nav-children">{item.children.map((child) => <SiteMenuLink key={child.to} to={child.to}>{child.label}<ChevronRight size={14}/></SiteMenuLink>)}</div>}
@@ -1618,7 +1617,7 @@ function CategoryArchive({ categoryName = '' } = {}) {
                 <article className="category-article-card">
                   <div className="category-article-media">
                     <Link className="category-article-image" to={WATER_CAMPER_ARTICLE.path}>
-                      <img src={expressLogoUrl} alt={WATER_CAMPER_ARTICLE.title} loading="lazy" />
+                      <img src={WATER_CAMPER_ARTICLE.image} alt={WATER_CAMPER_ARTICLE.title} loading="lazy" />
                       <span className="category-article-badge">{WATER_CAMPER_ARTICLE.category}</span>
                     </Link>
                   </div>
@@ -2306,7 +2305,7 @@ function ArticleDetails({ previewArticle, isPreview = false }) {
       : '/articles'
     const imageUrl = /^https?:\/\//i.test(article.ogImage || article.image || '')
       ? (article.ogImage || article.image)
-      : `${SITE_URL}${(article.ogImage || article.image || '/favicon.svg').startsWith('/') ? '' : '/'}${article.ogImage || article.image || 'favicon.svg'}`
+      : `${SITE_URL}${(article.ogImage || article.image || '/favicon.png').startsWith('/') ? '' : '/'}${article.ogImage || article.image || 'favicon.png'}`
     const seoTitle = normalizeSeoTitle(article.seoTitle || title)
     applySeoMetadata({
       title: seoTitle,
@@ -5516,6 +5515,7 @@ function AppContent() {
       <main>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/follow" element={<FollowPage />} />
           <Route path="/business-ideas" element={<BusinessIdeas />} />
           <Route path="/business-ideas/:id" element={<BusinessDetails />} />
           <Route path="/add-idea" element={<AddBusinessIdea />} />

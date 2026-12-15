@@ -127,14 +127,16 @@ export default function StartupStoryCamperArticle() {
     <ArticleDetailLayout
       header={<ArticleHeader
         title={WATER_CAMPER_ARTICLE.title}
-        category="स्टार्टअप Story"
+        category={WATER_CAMPER_ARTICLE.category}
         subtitle="EXPRESS उद्योजक | Manufacturing Business Guide | Maharashtra, India"
-        authorLogo
+        authorName={WATER_CAMPER_ARTICLE.author}
         readingTime="१२ मि."
         breadcrumbParent="स्टार्टअप Story"
         breadcrumbParentLink="/category/startup-story"
       />}
       variant="article"
+      image={WATER_CAMPER_ARTICLE.image}
+      imageAlt={WATER_CAMPER_ARTICLE.title}
       isPreview
     >
       <ArticleMarkdown markdown={articleBody} />

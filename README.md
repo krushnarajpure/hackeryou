@@ -8,6 +8,35 @@ per React Router navigation. In GA4 Admin, keep Enhanced Measurement enabled for
 scrolls and outbound clicks, but disable **Page changes based on browser history
 events** to prevent duplicate page views.
 
+## Social media hub
+
+The `/follow` page links the official Instagram, Facebook, YouTube and WhatsApp
+accounts and requests public feed data from `GET /api/social/feeds`. Feed API
+credentials belong only in the backend deployment environment; do not add them
+to Vite variables or frontend code.
+
+Configure these variables on the backend host (or in `backend/.env` locally):
+
+- `INSTAGRAM_USER_ID` and `INSTAGRAM_ACCESS_TOKEN` for the Instagram Graph API.
+  The Instagram account must meet Meta's professional-account requirements and
+  the token must have permission to read its media.
+- `INSTAGRAM_MANUAL_POST_URLS` as a comma-separated list of public Instagram
+  post, Reel or video URLs when API access is unavailable. The page embeds these
+  official URLs; it does not scrape the profile.
+- `FACEBOOK_PAGE_ID` and `FACEBOOK_PAGE_ACCESS_TOKEN` for Page posts through
+  Meta Graph API. Without these, the page uses Meta's Page Plugin, if the Page
+  is public and the plugin is available in the visitor's region/browser.
+- `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_ID` for the YouTube Data API v3. Restrict
+  the key to YouTube Data API v3 and keep it on the backend. Optionally set
+  `YOUTUBE_UPLOADS_PLAYLIST_ID` to provide the uploads playlist embed fallback
+  when the API key is not configured.
+- `META_GRAPH_API_VERSION` to select a supported Graph API version (defaults to
+  `v23.0`).
+
+When feed credentials are not configured, the page shows official profile links
+and available embeds/fallbacks rather than fabricated posts. Feed responses are
+cached briefly, so newly published content can take a few minutes to appear.
+
 ## Comments and website analytics
 
 - `POST /api/articles/:slug/comments` validates and rate-limits replies; new replies remain pending until an administrator approves them.
