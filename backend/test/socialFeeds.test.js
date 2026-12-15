@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
+const express = require('express');
 const test = require('node:test');
 const { createSocialFeedService, manualInstagramEmbeds } = require('../services/socialFeedService');
+const { createSocialFeedRouter } = require('../routes/socialRoutes');
 
 test('social feeds return explicit fallback states when API credentials are absent', async () => {
   const getSocialFeeds = createSocialFeedService({ env: {}, fetchImpl: async () => {
@@ -60,4 +62,26 @@ test('manual Instagram embeds only accept official post, reel and video URLs', (
     { url: 'https://www.instagram.com/p/abc/', type: 'p' },
     { url: 'https://www.instagram.com/reel/xyz/', type: 'reel' },
   ]);
+});
+
+test('social feeds endpoint returns cached JSON feed data', async (t) => {
+  const app = express();
+  app.use('/api/social', createSocialFeedRouter(async () => ({
+    instagram: { posts: [], configured: false },
+    facebook: { posts: [], configured: false },
+    youtube: { videos: [], configured: false },
+  })));
+  const server = await new Promise((resolve) => {
+    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
+  });
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/social/feeds`);
+  const feeds = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('cache-control'), /s-maxage=300/);
+  assert.equal(feeds.instagram.configured, false);
+  assert.equal(feeds.facebook.configured, false);
+  assert.equal(feeds.youtube.configured, false);
 });
