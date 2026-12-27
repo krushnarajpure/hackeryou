@@ -37,6 +37,14 @@
       ]
     }
   ],
+  "redirects": [
+    { "source": "/about", "destination": "/about-us", "permanent": true },
+    { "source": "/contact", "destination": "/contact-us", "permanent": true },
+    { "source": "/all-posts", "destination": "/articles", "permanent": true },
+    { "source": "/category/business-loans", "destination": "/business-loans", "permanent": true },
+    { "source": "/about-us/", "destination": "/about-us", "permanent": true },
+    { "source": "/contact-us/", "destination": "/contact-us", "permanent": true }
+  ],
   "rewrites": [
     {
       "source": "/robots.txt",

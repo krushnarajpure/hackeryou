@@ -98,19 +98,20 @@ function MessageState({ children, error = false }) {
 function InstagramSection({ feed, href, loading }) {
   const embedCards = feed.manualEmbeds || []
   const posts = feed.posts || []
-  const items = posts.length ? posts : embedCards
+  const items = (posts.length ? posts : embedCards).slice(0, 3)
   const renderItem = (item) => {
     if (item.url && !item.mediaUrl) {
-      return <iframe className="follow-post-embed" src={`${item.url}embed/`} title="Instagram post" loading="lazy" allowFullScreen />
+      return <iframe className="follow-post-embed" src={`${item.url}embed/`} title="Instagram Reel or post" loading="lazy" allowFullScreen />
     }
+    const isVideo = /video|reel|tv/i.test(String(item.type || ''))
     return (
       <SocialLink className="follow-post-card" href={item.url || href}>
         {item.mediaUrl
           ? <img src={item.mediaUrl} alt={item.caption || 'Instagram पोस्ट'} loading="lazy" />
           : <div className="follow-post-placeholder"><InstagramMark size={34} /><span>Instagram वर पोस्ट पाहा</span></div>}
-        <span className="follow-post-overlay"><ArrowDownRight size={20} /></span>
+        <span className="follow-post-overlay">{isVideo ? <Play size={20} fill="currentColor" /> : <ArrowDownRight size={20} />}</span>
         <div className="follow-post-copy">
-          <strong>{item.type === 'VIDEO' || item.type === 'reel' || item.type === 'tv' ? 'Reel / Video' : 'Instagram पोस्ट'}</strong>
+          <strong>{isVideo ? 'Reel / Video' : 'Instagram पोस्ट'}</strong>
           {item.caption && <p>{item.caption}</p>}
           {dateLabel(item.publishedAt) && <small>{dateLabel(item.publishedAt)}</small>}
         </div>
@@ -133,17 +134,21 @@ function InstagramSection({ feed, href, loading }) {
 }
 
 function FacebookSection({ feed, href, loading }) {
-  const posts = feed.posts || []
+  const posts = (feed.posts || []).slice(0, 3)
   return (
     <section className="follow-section" id="facebook">
       <SectionHeading icon={FacebookMark} label="Facebook" title="ताज्या अपडेट्स" href={href} action="Facebook Page पाहा" />
       {loading ? <FeedSkeleton /> : posts.length
         ? <FeedCarousel items={posts} label="Facebook पोस्ट्स" renderItem={(item) => (
+          item.embedUrl && (!item.mediaUrl || /video|reel/i.test(String(item.type || '')))
+            ? <iframe className="follow-post-embed follow-facebook-embed" src={item.embedUrl} title="Facebook public post or Reel" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowFullScreen />
+            : (
           <SocialLink className="follow-post-card" href={item.url || href}>
             {item.mediaUrl ? <img src={item.mediaUrl} alt={item.caption || 'Facebook पोस्ट'} loading="lazy" /> : <div className="follow-post-placeholder"><FacebookMark size={34} /><span>Facebook अपडेट</span></div>}
-            <span className="follow-post-overlay"><ArrowDownRight size={20} /></span>
-            <div className="follow-post-copy"><strong>{item.type === 'video' || item.type === 'video_inline' ? 'Video / Reel' : 'Facebook अपडेट'}</strong>{item.caption && <p>{item.caption}</p>}{dateLabel(item.publishedAt) && <small>{dateLabel(item.publishedAt)}</small>}</div>
+            <span className="follow-post-overlay">{/video|reel/i.test(String(item.type || '')) ? <Play size={20} fill="currentColor" /> : <ArrowDownRight size={20} />}</span>
+            <div className="follow-post-copy"><strong>{/video|reel/i.test(String(item.type || '')) ? 'Video / Reel' : 'Facebook अपडेट'}</strong>{item.caption && <p>{item.caption}</p>}{dateLabel(item.publishedAt) && <small>{dateLabel(item.publishedAt)}</small>}</div>
           </SocialLink>
+          )
         )} />
         : <div className="follow-facebook-fallback">
           <p>{feed.message || 'Facebook Page वरील ताज्या सार्वजनिक पोस्ट्स.'}</p>
@@ -165,7 +170,7 @@ function FacebookSection({ feed, href, loading }) {
 }
 
 function YouTubeSection({ feed, href, loading }) {
-  const videos = feed.videos || []
+  const videos = (feed.videos || []).slice(0, 3)
   const [playingVideo, setPlayingVideo] = useState('')
   return (
     <section className="follow-section" id="youtube">

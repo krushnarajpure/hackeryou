@@ -21,21 +21,28 @@ Configure these variables on the backend host (or in `backend/.env` locally):
   The Instagram account must meet Meta's professional-account requirements and
   the token must have permission to read its media.
 - `INSTAGRAM_MANUAL_POST_URLS` as a comma-separated list of public Instagram
-  post, Reel or video URLs when API access is unavailable. The page embeds these
-  official URLs; it does not scrape the profile.
+  post, Reel or video URLs, newest first, when API access is unavailable. Up to
+  three official embeds are shown; the page does not scrape the profile.
 - `FACEBOOK_PAGE_ID` and `FACEBOOK_PAGE_ACCESS_TOKEN` for Page posts through
   Meta Graph API. Without these, the page uses Meta's Page Plugin, if the Page
   is public and the plugin is available in the visitor's region/browser.
-- `YOUTUBE_API_KEY` and `YOUTUBE_CHANNEL_ID` for the YouTube Data API v3. Restrict
-  the key to YouTube Data API v3 and keep it on the backend. Optionally set
-  `YOUTUBE_UPLOADS_PLAYLIST_ID` to provide the uploads playlist embed fallback
-  when the API key is not configured.
+- `FACEBOOK_MANUAL_POST_URLS` as a comma-separated list of public Facebook
+  post, video or Reel URLs, newest first. The backend validates these URLs and
+  the page uses Facebook's official post/video embed.
+- `YOUTUBE_CHANNEL_ID` or `YOUTUBE_UPLOADS_PLAYLIST_ID` for YouTube's public
+  Atom uploads feed; this does not need an API key. `YOUTUBE_VIDEO_IDS` can
+  instead contain up to three public video IDs, newest first; the backend gets
+  their actual titles and thumbnails through YouTube's oEmbed endpoint.
+- `YOUTUBE_API_KEY` together with `YOUTUBE_CHANNEL_ID` for the YouTube Data API
+  v3. Restrict the key to YouTube Data API v3 and keep it on the backend. The
+  public feed is used as a fallback if the API is unavailable.
 - `META_GRAPH_API_VERSION` to select a supported Graph API version (defaults to
   `v23.0`).
 
 When feed credentials are not configured, the page shows official profile links
-and available embeds/fallbacks rather than fabricated posts. Feed responses are
-cached briefly, so newly published content can take a few minutes to appear.
+and available embeds/fallbacks rather than fabricated posts. Each section shows
+up to the latest three items. Feed responses are cached briefly, so newly
+published content can take a few minutes to appear.
 
 ## Comments and website analytics
 

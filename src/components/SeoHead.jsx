@@ -27,7 +27,7 @@ const routeMetadata = [
   { pattern: /^\/contact-us\/?$|^\/contact\/?$/, title: 'संपर्क करा | Express Udyojak', description: 'Express Udyojak टीमाशी व्यवसाय मार्गदर्शन किंवा website संबंधी प्रश्नांसाठी संपर्क साधा.' },
   { pattern: /^\/faq\/?$/, title: 'वारंवार विचारले जाणारे प्रश्न | Express Udyojak', description: 'Express Udyojak वेबसाइट, व्यवसाय लेख आणि माहिती सेवेबद्दल FAQ वाचा.' },
   { pattern: /^\/privacy-policy\/?$/, title: 'Privacy Policy | Express Udyojak', description: 'Express Udyojak वेबसाइटच्या privacy policy आणि data handling बाबतची माहिती.' },
-  { pattern: /^\/privacy-policy-2\/?$/, title: 'Privacy Policy | Express Udyojak', description: 'वेबसाइटवरील माहिती आणि वापरकर्ता गोपनीयतेबाबतचे धोरण वाचा.' },
+  { pattern: /^\/privacy-policy-2\/?$/, title: 'मराठी उद्योजक साइटची अतिरिक्त गोपनीयता माहिती | Express Udyojak', description: 'वापरकर्ता माहिती, data handling आणि अतिरिक्त गोपनीयता तपशील याबद्दल येथे स्वतंत्रपणे वाचा.' },
   { pattern: /^\/terms-and-conditions\/?$/, title: 'Terms आणि Conditions | Express Udyojak', description: 'Express Udyojak वेबसाइट वापरण्याच्या अटी व शर्ती वाचा.' },
   { pattern: /^\/dmca-notice\/?$/, title: 'कॉपीराइट सूचना (DMCA) | Express Udyojak', description: 'एक्सप्रेस उद्योजकवरील कॉपीराइटविषयक सूचना आणि सामग्रीबाबत तक्रार पाठवण्याची प्रक्रिया वाचा.' },
   { pattern: /^\/affiliate-disclosure-marathi-udyojak\/?$/, title: 'Affiliate Disclosure | Express Udyojak', description: 'Affiliate links, संभाव्य मोबदला आणि एक्सप्रेस उद्योजकचे पारदर्शकता धोरण जाणून घ्या.' },

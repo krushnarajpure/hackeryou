@@ -171,6 +171,8 @@ app.get('/sitemap.xml', async (_req, res, next) => {
       '/books',
       '/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online'
     ];
+    const staticPathSet = new Set(staticPaths);
+    const duplicatePageSlugs = new Set(['about-us', 'about-us-2', 'privacy-policy-2']);
     const entries = staticPaths.map((pathname) => ({ loc: `${publicSiteUrl}${pathname}`, lastmod: null }));
     articles.forEach((article) => article.slug && entries.push({
       loc: `${publicSiteUrl}${canonicalPath(article.canonicalUrl, `/articles/${encodeURIComponent(article.slug)}`)}`,
@@ -181,7 +183,7 @@ app.get('/sitemap.xml', async (_req, res, next) => {
     schemes.forEach((scheme) => scheme.slug && entries.push({ loc: `${publicSiteUrl}/schemes/${scheme.slug}`, lastmod: isoDate(scheme.updatedAt) }));
     stories.forEach((story) => story.slug && entries.push({ loc: `${publicSiteUrl}/stories/${story.slug}`, lastmod: isoDate(story.updatedAt) }));
     pages.forEach((page) => {
-      if (!page.slug || page.slug === 'privacy-policy' || page.slug === 'privacy-policy-2') return;
+      if (!page.slug || staticPathSet.has(`/${page.slug}`) || duplicatePageSlugs.has(page.slug)) return;
       const specialPaths = {
         'marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online': '/marathi-udyojak-whatsapp-group-telegram-group-facebook-group-udyojak-online'
       };

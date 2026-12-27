@@ -764,6 +764,7 @@ function Footer() {
   }, [])
 
   const primaryLinks = [
+    { label: 'मुख्यपृष्ठ', to: '/' },
     { label: 'All Posts', to: '/all-posts' },
     { label: 'About Us', to: '/about-us' },
     { label: 'Advertise with Express Udyojak', to: '/promotions' },
@@ -1608,7 +1609,7 @@ function CategoryArchive({ categoryName = '' } = {}) {
         <main className="category-archive-main">
           <div className="category-archive-panel">
             <header className="category-archive-heading">
-              <div className="archive-breadcrumb"><Link to="/"><Home size={12} aria-hidden="true" />Home</Link><span aria-hidden="true">/</span><span>{categoryTitle}</span></div>
+              <div className="archive-breadcrumb"><Link to="/"><Home size={12} aria-hidden="true" />मुख्यपृष्ठ</Link><span aria-hidden="true">/</span><span>{categoryTitle}</span></div>
               <h1>{categoryTitle}</h1>
               <p>{categorySubtitle}</p>
             </header>
@@ -1915,7 +1916,8 @@ const FOOTER_CONTENT_PAGES = {
           { label: 'WhatsApp वर संदेश पाठवा', href: 'https://wa.me/918975763519' },
           { label: 'Instagram', href: 'https://www.instagram.com/express_udyojak/' },
           { label: 'Facebook', href: 'https://www.facebook.com/people/udyojakexpress/61596853830702' },
-          { label: 'YouTube', href: 'https://www.youtube.com/@expressudyojak' }
+          { label: 'YouTube', href: 'https://www.youtube.com/@expressudyojak' },
+          { label: 'EXPRESS उद्योजक मुख्यपृष्ठ', href: '/' }
         ],
         quote: 'एक्सप्रेस उद्योजक – व्यवसायाच्या प्रत्येक टप्प्यावर माहिती आणि प्रेरणा.'
       }

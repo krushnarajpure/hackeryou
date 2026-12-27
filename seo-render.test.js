@@ -75,6 +75,35 @@ test('follow page is server-rendered with indexable social hub metadata', async 
   assert.match(response.body, /name="robots" content="index,follow/)
 })
 
+test('percent-encoded article slugs resolve and retain their canonical URL', async () => {
+  const originalFetch = globalThis.fetch
+  const requests = []
+  globalThis.fetch = async (url) => {
+    requests.push(String(url))
+    if (requests.length === 1) return new Response(JSON.stringify({ message: 'Article not found' }), { status: 404 })
+    return new Response(JSON.stringify({
+      article: {
+        title: 'कृषी योजना',
+        slug: '%e0%a4%95',
+        category: 'शेती',
+        content: 'शेतीविषयक माहिती.',
+      },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }
+
+  try {
+    const response = await runHandler('/articles/%e0%a4%95')
+
+    assert.equal(response.statusCode, 200)
+    assert.equal(requests.length, 2)
+    assert.match(requests[0], /\/api\/articles\/slug\/%E0%A4%95$/i)
+    assert.match(requests[1], /\/api\/articles\/slug\/%25e0%25a4%2595$/i)
+    assert.match(response.body, /<link rel="canonical" href="https:\/\/expressudyojak\.vercel\.app\/articles\/%25e0%25a4%2595">/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('privacy policy keeps its own indexable canonical URL', async () => {
   const response = await runHandler('/privacy-policy')
 
